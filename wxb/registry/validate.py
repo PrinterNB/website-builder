@@ -1,9 +1,22 @@
-"""Model validation at POST /api/project time."""
+"""Model validation at POST /api/project time.
 
-from . import const, text
-from .render.css import hex_ok
+v2-aware: block field reads go through props first and fall back to flat keys,
+so both v2 nodes and hand-written v1-shaped blocks validate. (Phase 1 keeps
+the hand-written per-type branches; the registry takes these over in Phase 3
+when every type carries FieldSpecs.)"""
+
+from .. import const, text
+from ..render.css import hex_ok
 
 safe_url = text.safe_url
+
+
+def _view(b):
+    """The mapping a block's fields live in: props for v2 nodes, the block
+    itself for flat v1-shaped dicts (and header/footer buttons, which are
+    never nodes)."""
+    p = b.get("props")
+    return p if isinstance(p, dict) else b
 
 
 def validate_button(b, where, errors):
@@ -35,50 +48,51 @@ def validate_block(b, where, asset_names, errors):
         errors.append("%s must be an object" % where)
         return
     t = b.get("type")
+    f = _view(b)
     if t in ("button", "image_button"):
-        validate_button(b, where, errors)
+        validate_button(f, where, errors)
     elif t == "strip":
-        bg = b.get("bg")
+        bg = f.get("bg")
         if bg is not None and not hex_ok(bg):
             errors.append('%s.bg must be #rgb or #rrggbb (got: %r)' % (where, bg))
         for field, allowed in (("height", ("low", "medium", "tall")), ("align", ("left", "center", "right"))):
-            if field in b and b[field] is not None and b[field] not in allowed:
-                errors.append("%s.%s must be %s (got: %r)" % (where, field, "|".join(allowed), b[field]))
-        if b.get("text") is not None and not isinstance(b["text"], str):
+            if field in f and f[field] is not None and f[field] not in allowed:
+                errors.append("%s.%s must be %s (got: %r)" % (where, field, "|".join(allowed), f[field]))
+        if f.get("text") is not None and not isinstance(f["text"], str):
             errors.append("%s.text must be a string" % where)
     elif t == "gallery":
-        names = b.get("assets")
+        names = f.get("assets")
         if not isinstance(names, list):
             errors.append("%s.assets must be a list of asset names" % where)
         else:
             for n in names:
                 if not isinstance(n, str) or n not in asset_names:
                     errors.append('gallery %s references an asset not in model.assets: %r' % (where, n))
-        cols = b.get("columns", 3)
+        cols = f.get("columns", 3)
         if cols not in (2, 3, 4):
             errors.append("%s.columns must be 2, 3 or 4 (got: %r)" % (where, cols))
-        if b.get("caption") is not None and not isinstance(b["caption"], str):
+        if f.get("caption") is not None and not isinstance(f["caption"], str):
             errors.append("%s.caption must be a string" % where)
     elif t == "box":
-        v = b.get("variant")
+        v = f.get("variant")
         if v is not None and v not in ("outline", "filled", "soft"):
             errors.append("%s.variant must be outline|filled|soft (got: %r)" % (where, v))
-        if b.get("title") is not None and not isinstance(b["title"], str):
+        if f.get("title") is not None and not isinstance(f["title"], str):
             errors.append("%s.title must be a string" % where)
-        if b.get("lines") is not None and not isinstance(b["lines"], list):
+        if f.get("lines") is not None and not isinstance(f["lines"], list):
             errors.append("%s.lines must be a list" % where)
     elif t == "list":
-        if not isinstance(b.get("items"), list):
+        if not isinstance(f.get("items"), list):
             errors.append("%s.items must be a list" % where)
-        if "ordered" in b and b["ordered"] is not None and not isinstance(b["ordered"], bool):
-            errors.append("%s.ordered must be true or false (got: %r)" % (where, b["ordered"]))
+        if "ordered" in f and f["ordered"] is not None and not isinstance(f["ordered"], bool):
+            errors.append("%s.ordered must be true or false (got: %r)" % (where, f["ordered"]))
     elif t == "video":
-        if safe_url(b.get("url")) is None:
+        if safe_url(f.get("url")) is None:
             errors.append("%s.url must be a non-empty http(s)-safe link" % where)
-        if b.get("title") is not None and not isinstance(b["title"], str):
+        if f.get("title") is not None and not isinstance(f["title"], str):
             errors.append("%s.title must be a string" % where)
     elif t == "anchor":
-        name = b.get("name")
+        name = f.get("name")
         if not isinstance(name, str) or not const.PAGE_KEY_RE.match(name):
             errors.append('%s.name must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)' % (where, name))
     # unknown block types stay unvalidated on purpose: they render as visible chips

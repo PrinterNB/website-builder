@@ -30,17 +30,20 @@ export async function uploadFromFile(card) {
         S.model.assets[asset] = { uploaded: new Date().toISOString(), bytes: f.size };
       }
       syncFields();
+      var bprops = (card.block && card.block.props && typeof card.block.props === 'object')
+        ? card.block.props
+        : (card.block && typeof card.block === 'object' ? (card.block.props = {}) : null);
       if (card.uploadTarget === 'assets') {
-        if (card.block && typeof card.block === 'object') {
-          if (!Array.isArray(card.block.assets)) card.block.assets = [];
+        if (bprops) {
+          if (!Array.isArray(bprops.assets)) bprops.assets = [];
           var haveIt = false;
-          for (var ai = 0; ai < card.block.assets.length; ai++) {
-            if (String(card.block.assets[ai]) === asset) haveIt = true;
+          for (var ai = 0; ai < bprops.assets.length; ai++) {
+            if (String(bprops.assets[ai]) === asset) haveIt = true;
           }
-          if (!haveIt) card.block.assets.push(asset);
+          if (!haveIt) bprops.assets.push(asset);
         }
-      } else if (card.block) {
-        card.block.asset = asset;
+      } else if (bprops) {
+        bprops.asset = asset;
       }
       S.uploadedNames[asset] = true;
       S.uploadedNames[f.name] = true;

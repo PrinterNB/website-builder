@@ -57,14 +57,17 @@ class RenderSafetyTests(support.Sandbox):
         self.assertIn("[unknown block]", support.render_block(None, self.model, ""))
 
     def test_raising_renderer_chips(self):
-        def boom(b, model, base):
+        from dataclasses import replace
+        from wxb.registry import REGISTRY, get
+        def boom(node, ctx):
             raise RuntimeError("synthetic renderer failure")
-        original = support.blocks_mod.r_heading
-        support.blocks_mod.r_heading = boom
+        spec = get("heading")
+        REGISTRY["heading"] = replace(spec, render=boom)
         try:
-            out = support.render_block({"type": "heading", "text": "x"}, self.model, "")
+            out = support.render_block({"id": "b_x", "type": "heading",
+                                        "props": {"text": "x"}}, self.model, "")
         finally:
-            support.blocks_mod.r_heading = original
+            REGISTRY["heading"] = spec
         self.assertIn("[block failed: heading]", out)
 
     def test_missing_page_renders_none(self):
@@ -76,7 +79,7 @@ class RenderSafetyTests(support.Sandbox):
         escaped everywhere in the document."""
         model = json.loads(json.dumps(self.model))
         probe = "<QQPROBEQQ>"
-        model["pages"][0]["blocks"][0]["text"] = probe   # heading text
+        model["pages"][0]["blocks"][0]["props"]["text"] = probe  # heading text
         model["meta"]["name"] = probe                     # site name
         model["header"]["title"] = probe                  # header title
         model["pages"][0]["title"] = probe                # page title

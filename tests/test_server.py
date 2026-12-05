@@ -9,11 +9,11 @@ from tests import support
 
 class ProjectApiTests(support.ServerCase):
 
-    def test_get_project_returns_file_bytes(self):
+    def test_get_project_returns_migrated_model(self):
         self.install("demo.json")
         status, body = self.get("/api/project")
         self.assertEqual(status, 200)
-        self.assertEqual(body, support.fixture_path("demo.json").read_bytes())
+        self.assertEqual(json.loads(body), support.fixture_model("demo.json"))
 
     def test_post_valid_model_round_trips(self):
         self.install("demo.json")
@@ -145,3 +145,52 @@ class UiRouteTests(support.ServerCase):
         status, body = self.get("/")
         self.assertEqual(status, 200)
         self.assertIn(b"<title>Website Builder", body)
+
+class SchemaTests(support.ServerCase):
+
+    def test_schema_endpoint(self):
+        self.install("demo.json")
+        status, body = self.get("/api/schema")
+        self.assertEqual(status, 200)
+        j = json.loads(body)
+        self.assertEqual(j["model_version"], 2)
+        self.assertEqual(len(j["types"]), 16)
+
+    def test_schema_is_byte_stable_over_http(self):
+        self.install("demo.json")
+        _, a = self.get("/api/schema")
+        _, b = self.get("/api/schema")
+        self.assertEqual(a, b)
+
+
+class RenderBlocksTests(support.ServerCase):
+
+    def test_renders_v2_nodes(self):
+        self.install("demo.json")
+        req = {"blocks": [
+            {"id": "b_1", "type": "heading", "props": {"text": "Hi", "level": 1}},
+            {"id": "b_2", "type": "bogus", "props": {}},
+            "not-a-dict",
+        ]}
+        status, body = self.post("/api/render-blocks", body=json.dumps(req).encode())
+        self.assertEqual(status, 200)
+        j = json.loads(body)
+        self.assertTrue(j["ok"])
+        self.assertEqual(j["html"][0], "<h1>Hi</h1>")
+        self.assertIn("[unknown block: bogus]", j["html"][1])
+        self.assertIn("[unknown block]", j["html"][2])
+
+    def test_rejects_bad_requests(self):
+        self.install("demo.json")
+        self.assertEqual(self.post("/api/render-blocks", body=b"{")[0], 400)
+        self.assertEqual(self.post("/api/render-blocks", body=b'{"blocks": "x"}')[0], 400)
+
+    def test_block_sees_the_loaded_model(self):
+        """A button whose "to" names a fixture page must render as a real link:
+        proof the endpoint renders against the loaded project."""
+        self.install("demo.json")
+        req = {"blocks": [{"id": "b_1", "type": "button",
+                           "props": {"label": "Go", "to": "about"}}]}
+        status, body = self.post("/api/render-blocks", body=json.dumps(req).encode())
+        j = json.loads(body)
+        self.assertIn('href="/preview/about.html"', j["html"][0])

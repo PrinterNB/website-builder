@@ -9,7 +9,11 @@ export const S = {
   liveCards: [], selectedIdx: null, dragFrom: null, dragHover: null,
   panelFields: [], PANEL_CFGS: [], uploadedNames: {}, pendingNotes: {},
   currentDevice: 'desktop',
+  schema: null,   // GET /api/schema payload; null until loaded (fallbacks apply)
 };
+
+/* Fresh block id, same shape the server mints ("b_" + 6 hex). */
+export function newBlockId() { return 'b_' + Math.random().toString(16).slice(2, 8); }
 
 var SAVE_DEBOUNCE_MS = 400;
 

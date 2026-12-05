@@ -9,6 +9,7 @@ EXPORT_DIR) into a per-test temp directory, so the real site/ and export/ are
 never read or written by a test run.
 """
 
+import copy
 import http.client
 import json
 import os
@@ -28,7 +29,10 @@ from wxb.render.page import render_page
 from wxb.seed import build_demo_model, ensure_seed, make_png
 from wxb.store import invalidate_cache, load_model, save_model
 from wxb.text import safe_url
-from wxb.validate import validate_model
+from wxb.migrate import migrate_model, new_id
+from wxb.registry.defaults import default_block
+from wxb.registry.schema import build_schema
+from wxb.registry.validate import validate_model
 from wxb.http.server import Handler, _threading_http_class
 
 TESTS_DIR = Path(__file__).resolve().parent
@@ -54,17 +58,32 @@ def fixture_path(name):
     return FIXTURES_DIR / name
 
 
+_MIGRATED_CACHE = {}
+
+
 def fixture_model(name):
+    """The fixture as the server sees it: parsed, MIGRATED to v2, ids minted
+    ONCE per process (a deep copy is handed out, so mutations never leak)."""
+    if name not in _MIGRATED_CACHE:
+        with open(str(FIXTURES_DIR / name), "r", encoding="utf-8") as fh:
+            _MIGRATED_CACHE[name] = migrate_model(json.load(fh))
+    return copy.deepcopy(_MIGRATED_CACHE[name])
+
+
+def fixture_raw(name):
+    """The fixture exactly as stored on disk (v1, unmigrated)."""
     with open(str(FIXTURES_DIR / name), "r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
 def install_fixture(root, name):
-    """Populate <root>/site with fixture `name` (project.json + fixture assets)."""
+    """Populate <root>/site with fixture `name` -- the MIGRATED v2 model (same
+    ids every call, so server output is comparable) + fixture assets."""
     site = Path(root) / "site"
     assets = site / "assets"
     assets.mkdir(parents=True, exist_ok=True)
-    shutil.copy(str(FIXTURES_DIR / name), str(site / "project.json"))
+    (site / "project.json").write_text(json.dumps(fixture_model(name), indent=2,
+                                                  ensure_ascii=False), encoding="utf-8")
     for f in sorted(FIXTURE_ASSETS_DIR.glob("*")):
         shutil.copy(str(f), str(assets / f.name))
     return site

@@ -1,3 +1,5 @@
+import { S } from './state.js';
+
 /* inline SVG icons (no icon font, nothing external) */
 export var ICONS = {
   heading: '<text x="4" y="15" font-size="13" fill="currentColor" stroke="none">H</text>',
@@ -44,4 +46,31 @@ export var TYPE_LABELS = {
   custom_html: 'Custom HTML', social_links: 'Social links', contact_card: 'Contact card'
 };
 
-export function typeNameLabel(t) { return TYPE_LABELS[t] || t; }
+export function typeNameLabel(t) { return typeLabel(t); }
+
+/* Fallback type list -- used only until/if /api/schema loads. The schema is
+   the single source of truth for the type list; these constants just keep the
+   editor working when the server is unreachable. */
+export var FALLBACK_TYPES = ['heading', 'paragraph', 'image', 'button', 'image_button',
+                             'divider', 'quote', 'contact_card', 'social_links', 'custom_html',
+                             'strip', 'gallery', 'box', 'list', 'video', 'anchor'];
+
+export function schemaTypes() {
+  return (S.schema && Array.isArray(S.schema.types)) ? S.schema.types : null;
+}
+export function knownTypes() {
+  var st = schemaTypes();
+  if (st) {
+    var out = [];
+    for (var i = 0; i < st.length; i++) out.push(st[i].type);
+    return out;
+  }
+  return FALLBACK_TYPES;
+}
+export function typeLabel(t) {
+  var st = schemaTypes();
+  if (st) {
+    for (var i = 0; i < st.length; i++) if (st[i].type === t) return st[i].label;
+  }
+  return TYPE_LABELS[t] || t;
+}

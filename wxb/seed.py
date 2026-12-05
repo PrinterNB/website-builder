@@ -3,7 +3,7 @@
 import struct
 import zlib
 
-from . import paths, store
+from . import migrate, paths, store
 
 
 def make_png(width, height):

@@ -21,8 +21,12 @@ import socketserver
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import const, paths, store, text, upload, validate
+from .. import const, migrate, paths, store, text, upload
 from ..export import do_export, make_zip
+from ..registry import validate
+from ..registry.schema import schema_json
+from ..render.blocks import render_node
+from ..render.ctx import RenderCtx
 from ..render.css import gen_css
 from ..render.page import render_page
 from . import static
@@ -108,10 +112,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._not_found(p)
             return
         if p == "/api/project":
-            if paths.PROJECT_PATH.is_file():
-                self._send(200, "application/json", paths.PROJECT_PATH.read_bytes())
+            model = store.load_model()
+            if isinstance(model, dict):
+                # the migrated, default-filled model: the client never migrates
+                self._send(200, "application/json",
+                           json.dumps(model, ensure_ascii=False).encode("utf-8"))
             else:
                 self._json({"ok": False, "error": "no project"})
+            return
+        if p == "/api/schema":
+            self._send(200, "application/json", schema_json().encode("utf-8"))
             return
         if p.startswith("/preview/"):
             self.route_preview(p[len("/preview/"):], q)
@@ -141,12 +151,36 @@ class Handler(BaseHTTPRequestHandler):
             except (UnicodeError, ValueError) as e:
                 self._json({"ok": False, "errors": ["invalid JSON: %s" % e]}, 400)
                 return
+            model = migrate.migrate_model(model)
             errors = validate.validate_model(model)
             if errors:
                 self._json({"ok": False, "errors": errors}, 400)
                 return
             store.save_model(model)
             self._json({"ok": True})
+            return
+        if p == "/api/render-blocks":
+            body = self._read_body()
+            try:
+                req = json.loads(body.decode("utf-8"))
+            except (UnicodeError, ValueError) as e:
+                self._json({"ok": False, "error": "invalid JSON: %s" % e}, 400)
+                return
+            blocks = req.get("blocks") if isinstance(req, dict) else None
+            if not isinstance(blocks, list):
+                self._json({"ok": False, "error": "blocks must be a list"}, 400)
+                return
+            if len(blocks) > 500:
+                self._json({"ok": False, "error": "too many blocks (max 500)"}, 400)
+                return
+            model = store.load_model()
+            ctx = RenderCtx(model if isinstance(model, dict) else {}, "/preview/")
+            try:
+                html = [render_node(b, ctx) for b in blocks]
+            except Exception as e:
+                self._json({"ok": False, "error": "render failed: %r" % e}, 500)
+                return
+            self._json({"ok": True, "html": html})
             return
         if p == "/api/upload":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)

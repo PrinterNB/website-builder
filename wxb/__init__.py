@@ -5,3 +5,7 @@
 """
 
 __version__ = "0.1.0"
+
+# The on-disk/in-memory model schema version. migrate_model() upgrades anything
+# older; MIGRATIONS in wxb/migrate.py holds one total + idempotent step per hop.
+MODEL_VERSION = 2

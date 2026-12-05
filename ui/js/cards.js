@@ -1,5 +1,6 @@
 import { mkEl, setAttr, deepCopy, CARD_AREA } from './dom.js';
-import { iconNode } from './icons.js';
+import { iconNode, knownTypes } from './icons.js';
+import { newBlockId } from './state.js';
 import { S, currentPage, markDirty, syncFields } from './state.js';
 import {
   watch, makeTextField, makeTextarea, makeSelectField, makeTextFieldInput,
@@ -9,10 +10,6 @@ import {
 
 /* ---------- 3. block cards ---------- */
 
-export var KNOWN_TYPES = ['heading', 'paragraph', 'image', 'button', 'image_button',
-                   'divider', 'quote', 'contact_card', 'social_links', 'custom_html',
-                   'strip', 'gallery', 'box', 'list', 'video', 'anchor'];
-
 export function buildCard(pg, block, idx) {
   var type = (typeof block.type === 'string') ? block.type : 'unknown';
   var root = mkEl('div', 'card' + (type === 'custom_html' ? ' custom-html' : ''));
@@ -21,8 +18,8 @@ export function buildCard(pg, block, idx) {
 
   var top = mkEl('header', 'card-top');
   var chip = mkEl('strong', 'type-chip');
-  chip.appendChild(iconNode((KNOWN_TYPES.indexOf(type) >= 0) ? type : 'design'));
-  chip.appendChild(document.createTextNode((KNOWN_TYPES.indexOf(type) >= 0) ? type : '(unsupported block)'));
+  chip.appendChild(iconNode((knownTypes().indexOf(type) >= 0) ? type : 'design'));
+  chip.appendChild(document.createTextNode((knownTypes().indexOf(type) >= 0) ? type : '(unsupported block)'));
   top.appendChild(chip);
   if (type === 'custom_html') {
     var raw = mkEl('span', 'raw-tag');
@@ -54,124 +51,130 @@ export function buildCard(pg, block, idx) {
 
   var card = { root: root, uiFields: [], rowCommits: [], idx: idx, block: block,
                note: note, uploadBox: null, uploadTarget: 'block' };
+  /* v2 nodes keep their fields in props; fall back to an empty props view so
+     malformed blocks stay editable rather than throwing. */
+  var props = (block.props && typeof block.props === 'object') ? block.props : (block.props = {});
 
   if (type === 'heading') {
-    var h = makeTextField(card, block, 'text', 'text:', null);
+    var h = makeTextField(card, props, 'text', 'text:', null);
     appendGroup(root, h);
-    var lv = makeSelectField(card, block, 'level', [['1', '1 (H1)'], ['2', '2 (H2)'], ['3', '3 (H3)']], 'level:', true);
+    var lv = makeSelectField(card, props, 'level', [['1', '1 (H1)'], ['2', '2 (H2)'], ['3', '3 (H3)']], 'level:', true);
     appendGroup(root, lv);
   } else if (type === 'paragraph') {
-    var p = makeTextField(card, block, 'text', 'text:',
+    var p = makeTextField(card, props, 'text', 'text:',
       '**bold** *italic* [label](to:key) [label](https://url)');
     appendGroup(root, p);
   } else if (type === 'image') {
-    var a = makeTextFieldInput(card, block, 'asset', 'asset:', 'asset-options');
+    var a = makeTextFieldInput(card, props, 'asset', 'asset:', 'asset-options');
     appendGroup(root, a);
-    var alt = makeTextField(card, block, 'alt', 'alt text:', null);
+    var alt = makeTextField(card, props, 'alt', 'alt text:', null);
     appendGroup(root, alt);
-    var w = makeSelectField(card, block, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide'], ['full', 'full']], 'width:', false);
+    var w = makeSelectField(card, props, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide'], ['full', 'full']], 'width:', false);
     appendGroup(root, w);
-    var al = makeSelectField(card, block, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
+    var al = makeSelectField(card, props, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
     appendGroup(root, al);
-    var cp = makeTextField(card, block, 'caption', 'caption:', null);
+    var cp = makeTextField(card, props, 'caption', 'caption:', null);
     appendGroup(root, cp);
     var ub = makeUploadBox(card, idx, 'block');
     appendGroup(root, ub);
   } else if (type === 'button') {
-    var lb = makeTextField(card, block, 'label', 'label:', null);
+    var lb = makeTextField(card, props, 'label', 'label:', null);
     appendGroup(root, lb);
-    var st = makeSelectField(card, block, 'style', [['pill', 'pill'], ['box', 'box']], 'style:', false);
+    var st = makeSelectField(card, props, 'style', [['pill', 'pill'], ['box', 'box']], 'style:', false);
     appendGroup(root, st);
-    appendGroup(root, addTargetFields(card, block, lb[1]));
+    appendGroup(root, addTargetFields(card, props, lb[1]));
   } else if (type === 'image_button') {
-    var ib = makeTextFieldInput(card, block, 'asset', 'asset:', 'asset-options');
+    var ib = makeTextFieldInput(card, props, 'asset', 'asset:', 'asset-options');
     appendGroup(root, ib);
-    var ia = makeTextField(card, block, 'alt', 'alt text:', null);
+    var ia = makeTextField(card, props, 'alt', 'alt text:', null);
     appendGroup(root, ia);
-    var il = makeTextField(card, block, 'label', 'label:', null);
+    var il = makeTextField(card, props, 'label', 'label:', null);
     appendGroup(root, il);
-    var iw = makeSelectField(card, block, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide']], 'width:', false);
+    var iw = makeSelectField(card, props, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide']], 'width:', false);
     appendGroup(root, iw);
-    var ish = makeSelectField(card, block, 'shape', [['square', 'square'], ['rounded', 'rounded']], 'shape:', false);
+    var ish = makeSelectField(card, props, 'shape', [['square', 'square'], ['rounded', 'rounded']], 'shape:', false);
     appendGroup(root, ish);
-    appendGroup(root, addTargetFields(card, block, il[1]));
+    appendGroup(root, addTargetFields(card, props, il[1]));
     var iub = makeUploadBox(card, idx, 'block');
     appendGroup(root, iub);
   } else if (type === 'strip') {
-    var sx = makeTextField(card, block, 'text', 'banner text:', '**bold** *italic* [label](to:key)');
+    var sx = makeTextField(card, props, 'text', 'banner text:', '**bold** *italic* [label](to:key)');
     appendGroup(root, sx);
-    var sbg = makeHexField(card, block, 'bg', 'banner background hex:');
+    var sbg = makeHexField(card, props, 'bg', 'banner background hex:');
     appendGroup(root, sbg);
-    var sa = makeSelectField(card, block, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
+    var sa = makeSelectField(card, props, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
     appendGroup(root, sa);
-    var sh = makeSelectField(card, block, 'height', [['low', 'low'], ['medium', 'medium'], ['tall', 'tall']], 'height:', false);
+    var sh = makeSelectField(card, props, 'height', [['low', 'low'], ['medium', 'medium'], ['tall', 'tall']], 'height:', false);
     appendGroup(root, sh);
   } else if (type === 'gallery') {
-    var ga = makeAssetRows(card, block, 'assets');
+    var ga = makeAssetRows(card, props, 'assets');
     appendGroup(root, ga);
-    var gc = makeSelectField(card, block, 'columns', [['2', '2'], ['3', '3'], ['4', '4']], 'columns:', true);
+    var gc = makeSelectField(card, props, 'columns', [['2', '2'], ['3', '3'], ['4', '4']], 'columns:', true);
     appendGroup(root, gc);
-    var gc2 = makeTextField(card, block, 'caption', 'caption:', null);
+    var gc2 = makeTextField(card, props, 'caption', 'caption:', null);
     appendGroup(root, gc2);
     var gub = makeUploadBox(card, idx, 'assets');
     appendGroup(root, gub);
   } else if (type === 'box') {
-    var bv = makeSelectField(card, block, 'variant', [['outline', 'outline'], ['filled', 'filled'], ['soft', 'soft']], 'variant:', false);
+    var bv = makeSelectField(card, props, 'variant', [['outline', 'outline'], ['filled', 'filled'], ['soft', 'soft']], 'variant:', false);
     appendGroup(root, bv);
-    var bt = makeTextField(card, block, 'title', 'title:', null);
+    var bt = makeTextField(card, props, 'title', 'title:', null);
     appendGroup(root, bt);
-    var bl = makeStringRows(card, block, 'lines', '', 'line');
+    var bl = makeStringRows(card, props, 'lines', '', 'line');
     appendGroup(root, bl);
   } else if (type === 'list') {
-    var lo = makeBoolField(card, block, 'ordered', 'ordered? (numbered list)');
+    var lo = makeBoolField(card, props, 'ordered', 'ordered? (numbered list)');
     appendGroup(root, lo);
-    var li2 = makeStringRows(card, block, 'items', '', 'item');
+    var li2 = makeStringRows(card, props, 'items', '', 'item');
     appendGroup(root, li2);
   } else if (type === 'video') {
-    var vu = makeTextField(card, block, 'url', 'url (YouTube / Vimeo / any link):', null);
+    var vu = makeTextField(card, props, 'url', 'url (YouTube / Vimeo / any link):', null);
     appendGroup(root, vu);
-    var vt = makeTextField(card, block, 'title', 'title:', null);
+    var vt = makeTextField(card, props, 'title', 'title:', null);
     appendGroup(root, vt);
   } else if (type === 'anchor') {
-    var an = makeSlugField(card, block, 'name', 'anchor name (buttons jump here):', false);
+    var an = makeSlugField(card, props, 'name', 'anchor name (buttons jump here):', false);
     appendGroup(root, an);
     var anNote = mkEl('div', 'card-note');
-    anNote.textContent = 'Anchored point on this page — a button with anchor "' + String(block.name == null ? '' : block.name) + '" jumps here.';
+    anNote.textContent = 'Anchored point on this page — a button with anchor "' + String(props.name == null ? '' : props.name) + '" jumps here.';
     root.appendChild(anNote);
   } else if (type === 'divider') {
     var dnote = mkEl('div', 'card-note');
     dnote.textContent = 'no fields — just a rule';
     root.appendChild(dnote);
   } else if (type === 'quote') {
-    var q = makeTextField(card, block, 'text', 'quote text:', null);
+    var q = makeTextField(card, props, 'text', 'quote text:', null);
     appendGroup(root, q);
-    var at = makeTextField(card, block, 'attribution', 'attribution:', null);
+    var at = makeTextField(card, props, 'attribution', 'attribution:', null);
     appendGroup(root, at);
   } else if (type === 'contact_card') {
-    var rc = makeRows(card, block, 'lines', ['label', 'value', 'url'], { label: '', value: '', url: '' }, 'line');
+    var rc = makeRows(card, props, 'lines', ['label', 'value', 'url'], { label: '', value: '', url: '' }, 'line');
     appendGroup(root, rc);
   } else if (type === 'social_links') {
-    var rs = makeRows(card, block, 'items', ['network', 'url', 'label'], { network: '', url: '', label: '' }, 'item');
+    var rs = makeRows(card, props, 'items', ['network', 'url', 'label'], { network: '', url: '', label: '' }, 'item');
     appendGroup(root, rs);
   } else if (type === 'custom_html') {
-    var hh = makeTextarea(card, block, 'html', 'html (RAW):');
+    var hh = makeTextarea(card, props, 'html', 'html (RAW):');
     appendGroup(root, hh);
-    var cc = makeTextarea(card, block, 'css', 'css (RAW):');
+    var cc = makeTextarea(card, props, 'css', 'css (RAW):');
     appendGroup(root, cc);
   } else {
     var un = mkEl('div', 'card-note err');
     un.textContent = 'Unknown block type — edit the raw JSON below; the save keeps it verbatim unless you change it.';
     root.appendChild(un);
     var ta = mkEl('textarea', 'field ta-raw');
-    ta.value = JSON.stringify(block, null, 2);
+    ta.value = JSON.stringify(props, null, 2);
     var commitRaw = function () {
       try {
         var parsed = JSON.parse(ta.value);
         if (!parsed || typeof parsed !== 'object') throw new Error('raw JSON must be an object');
         var keys = [];
-        for (var k in block) keys.push(k);
-        for (var ki = 0; ki < keys.length; ki++) delete block[keys[ki]];
-        for (var pk in parsed) block[pk] = parsed[pk];
+        for (var k in props) keys.push(k);
+        for (var ki = 0; ki < keys.length; ki++) delete props[keys[ki]];
+        for (var pk in parsed) {
+          if (pk === 'id' || pk === 'type' || pk === 'children' || pk === 'style' || pk === 'props') continue;
+          props[pk] = parsed[pk];
+        }
       } catch (e) {
         card.note.textContent = 'Raw JSON edit kept: parse error — not applied. (' + String(e) + ')';
         S.pendingNotes[idx] = card.note.textContent;
@@ -197,7 +200,9 @@ export function buildCard(pg, block, idx) {
     syncFields();
     var arr2 = pg.blocks;
     if (idx >= 0 && idx < arr2.length) {
-      arr2.splice(idx + 1, 0, deepCopy(arr2[idx]));
+      var dup = deepCopy(arr2[idx]);
+      if (dup && typeof dup === 'object') dup.id = newBlockId();
+      arr2.splice(idx + 1, 0, dup);
       S.selectedIdx = idx + 1;
       S.dirty = true; markDirty();
       renderCards();

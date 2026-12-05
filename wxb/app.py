@@ -4,6 +4,7 @@ import sys
 import webbrowser
 
 from . import paths, seed
+import wxb.blocks  # noqa: F401  (registers every block type at startup)
 from .http.server import Handler, _threading_http_class
 
 

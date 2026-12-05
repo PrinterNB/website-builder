@@ -23,6 +23,13 @@ export async function boot() {
   } catch (e) {
     setStatus('Project load failed', String(e) + ' — running on a blank starter model; saves will retry while you edit.');
   }
+  try {
+    var sr = await fetch('/api/schema', { cache: 'no-store' });
+    if (sr.status === 200) {
+      var ctS = (sr.headers.get('content-type') || '').toLowerCase();
+      if (ctS.indexOf('application/json') !== -1) S.schema = await sr.json();
+    }
+  } catch (e) { /* schema is optional: built-in fallbacks cover the type list */ }
   S.model = normalizeModel(m);
   S.currentKey = String(S.model.pages[0].key);
   renderSidebar();

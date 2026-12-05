@@ -267,9 +267,10 @@ export function renamePageKey(oldKey, newKey) {
     for (var bi = 0; bi < p.blocks.length; bi++) {
       var blk = p.blocks[bi];
       if (!blk || typeof blk !== 'object') continue;
-      if (typeof blk.to === 'string' && blk.to === oldKey) { blk.to = newKey; swept += 1; }
-      if (blk.type === 'paragraph' && typeof blk.text === 'string' && blk.text.indexOf('(to:' + oldKey + ')') >= 0) {
-        blk.text = blk.text.split('(to:' + oldKey + ')').join('(to:' + newKey + ')');
+      var pr = (blk.props && typeof blk.props === 'object') ? blk.props : blk;
+      if (typeof pr.to === 'string' && pr.to === oldKey) { pr.to = newKey; swept += 1; }
+      if (blk.type === 'paragraph' && typeof pr.text === 'string' && pr.text.indexOf('(to:' + oldKey + ')') >= 0) {
+        pr.text = pr.text.split('(to:' + oldKey + ')').join('(to:' + newKey + ')');
         swept += 1;
       }
     }
@@ -316,9 +317,10 @@ export function deletePage(oldKey) {
     var keptBlocks = [];
     for (var bi = 0; bi < p.blocks.length; bi++) {
       var blk = p.blocks[bi];
-      if (blk && typeof blk === 'object' && typeof blk.to === 'string' && blk.to === oldKey) { dropped += 1; continue; }
-      if (blk && blk.type === 'paragraph' && typeof blk.text === 'string' && blk.text.indexOf('(to:' + oldKey + ')') >= 0) {
-        blk.text = blk.text.replace(linkRe, '$1');
+      var dpr = (blk && blk.props && typeof blk.props === 'object') ? blk.props : blk;
+      if (blk && typeof blk === 'object' && dpr && typeof dpr.to === 'string' && dpr.to === oldKey) { dropped += 1; continue; }
+      if (blk && blk.type === 'paragraph' && dpr && typeof dpr.text === 'string' && dpr.text.indexOf('(to:' + oldKey + ')') >= 0) {
+        dpr.text = dpr.text.replace(linkRe, '$1');
         dropped += 1;
       }
       keptBlocks.push(blk);

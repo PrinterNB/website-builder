@@ -11,7 +11,7 @@ import os
 import threading
 from datetime import datetime, timezone
 
-from . import paths
+from . import migrate, paths
 
 # shared by save_model / handle_upload so an upload and a save can't interleave
 LOCK = threading.RLock()
@@ -46,6 +46,8 @@ def load_model():
     except (OSError, ValueError):
         invalidate_cache()
         return None
+    # migrate IN MEMORY only; the file is rewritten on the next save
+    model = migrate.migrate_model(model)
     _CACHE_KEY, _CACHE_MODEL = key, model
     return model
 

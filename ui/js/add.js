@@ -1,6 +1,6 @@
 import { mkEl, setAttr, setAttrGet, deepCopy, setStatus, blockName, SEC_BODY, ADD_BODY } from './dom.js';
 import { iconNode } from './icons.js';
-import { S, currentPage, pageKeys, markDirty, syncFields, firstAsset, firstAssetNames } from './state.js';
+import { S, currentPage, pageKeys, markDirty, syncFields, firstAsset, firstAssetNames, newBlockId } from './state.js';
 import { renderCards } from './cards.js';
 
 /* ---------- 4. add elements (chips) + add sections (presets) ---------- */
@@ -56,23 +56,25 @@ export function bindChipClick(btnNode) {
 
 export function makeDefaultBlock(type) {
   var firstKey = pageKeys().length ? pageKeys()[0] : (S.currentKey || 'home');
-  if (type === 'heading') return { type: 'heading', text: 'New heading', level: 1 };
-  if (type === 'paragraph') return { type: 'paragraph', text: 'New paragraph. Supports **bold**, *italic*, [a link](to:' + firstKey + ') and [ext](https://example.com).' };
-  if (type === 'image') return { type: 'image', asset: firstAsset(), alt: '', width: 'medium', align: 'center', caption: '' };
-  if (type === 'button') return { type: 'button', label: 'Open', style: 'pill', to: firstKey };
-  if (type === 'image_button') return { type: 'image_button', asset: firstAsset(), alt: '', label: 'Open', width: 'medium', shape: 'rounded', to: firstKey };
-  if (type === 'divider') return { type: 'divider' };
-  if (type === 'quote') return { type: 'quote', text: 'A thought worth quoting.', attribution: 'Someone' };
-  if (type === 'contact_card') return { type: 'contact_card', lines: [{ label: 'Email', value: 'me@example.com', url: '' }] };
-  if (type === 'social_links') return { type: 'social_links', items: [{ network: 'Mastodon', url: 'https://', label: 'Mastodon' }] };
-  if (type === 'custom_html') return { type: 'custom_html', html: '<div class="custom-note">\n  <p>Replace this with your own markup.</p>\n</div>', css: '.custom-note {\n  padding: 12px;\n}' };
-  if (type === 'strip') return { type: 'strip', bg: '#e9ede9', text: 'New strip — click here', align: 'center', height: 'medium' };
-  if (type === 'gallery') return { type: 'gallery', assets: firstAssetNames(3), columns: 3, caption: '' };
-  if (type === 'box') return { type: 'box', variant: 'outline', title: 'Note', lines: ['First line', 'Second line'] };
-  if (type === 'list') return { type: 'list', ordered: false, items: ['First', 'Second', 'Third'] };
-  if (type === 'video') return { type: 'video', url: 'https://www.youtube.com/watch?v=REPLACE_ME', title: 'Video' };
-  if (type === 'anchor') return { type: 'anchor', name: 'section' };
-  return { type: type };
+  var props;
+  if (type === 'heading') props = { text: 'New heading', level: 1 };
+  else if (type === 'paragraph') props = { text: 'New paragraph. Supports **bold**, *italic*, [a link](to:' + firstKey + ') and [ext](https://example.com).' };
+  else if (type === 'image') props = { asset: firstAsset(), alt: '', width: 'medium', align: 'center', caption: '' };
+  else if (type === 'button') props = { label: 'Open', style: 'pill', to: firstKey };
+  else if (type === 'image_button') props = { asset: firstAsset(), alt: '', label: 'Open', width: 'medium', shape: 'rounded', to: firstKey };
+  else if (type === 'divider') props = {};
+  else if (type === 'quote') props = { text: 'A thought worth quoting.', attribution: 'Someone' };
+  else if (type === 'contact_card') props = { lines: [{ label: 'Email', value: 'me@example.com', url: '' }] };
+  else if (type === 'social_links') props = { items: [{ network: 'Mastodon', url: 'https://', label: 'Mastodon' }] };
+  else if (type === 'custom_html') props = { html: '<div class="custom-note">\n  <p>Replace this with your own markup.</p>\n</div>', css: '.custom-note {\n  padding: 12px;\n}' };
+  else if (type === 'strip') props = { bg: '#e9ede9', text: 'New strip — click here', align: 'center', height: 'medium' };
+  else if (type === 'gallery') props = { assets: firstAssetNames(3), columns: 3, caption: '' };
+  else if (type === 'box') props = { variant: 'outline', title: 'Note', lines: ['First line', 'Second line'] };
+  else if (type === 'list') props = { ordered: false, items: ['First', 'Second', 'Third'] };
+  else if (type === 'video') props = { url: 'https://www.youtube.com/watch?v=REPLACE_ME', title: 'Video' };
+  else if (type === 'anchor') props = { name: 'section' };
+  else props = {};
+  return { id: newBlockId(), type: type, props: props };
 }
 
 export function insertBlocks(blocksArr, label, at) {
@@ -87,7 +89,15 @@ export function insertBlocks(blocksArr, label, at) {
     pos = (S.selectedIdx != null && S.selectedIdx >= 0 && S.selectedIdx < pg.blocks.length)
       ? S.selectedIdx + 1 : pg.blocks.length;
   }
-  for (var i = 0; i < made.length; i++) pg.blocks.splice(pos + i, 0, made[i]);
+  for (var i = 0; i < made.length; i++) {
+    /* every inserted copy is a NEW block: fresh id, guaranteed props view */
+    var node = made[i];
+    if (node && typeof node === 'object') {
+      node.id = newBlockId();
+      if (!node.props || typeof node.props !== 'object') node.props = {};
+    }
+    pg.blocks.splice(pos + i, 0, node);
+  }
   S.selectedIdx = pos + made.length - 1;
   S.dirty = true; markDirty();
   renderCards();
@@ -113,42 +123,43 @@ export function fillPresetAssets(blocksArr) {
   for (var i = 0; i < blocksArr.length; i++) {
     var b = blocksArr[i];
     if (!b || typeof b !== 'object') continue;
-    if ((b.type === 'image' || b.type === 'image_button') && (b.asset == null || b.asset === '')) {
-      b.asset = firstAsset();
+    var pr = (b.props && typeof b.props === 'object') ? b.props : (b.props = {});
+    if ((b.type === 'image' || b.type === 'image_button') && (pr.asset == null || pr.asset === '')) {
+      pr.asset = firstAsset();
     }
-    if (b.type === 'gallery' && (!Array.isArray(b.assets) || b.assets.length === 0)) {
-      b.assets = firstAssetNames(3);
+    if (b.type === 'gallery' && (!Array.isArray(pr.assets) || pr.assets.length === 0)) {
+      pr.assets = firstAssetNames(3);
     }
   }
 }
 
 export var PRESETS = [
   { name: 'Welcome', icon: 'welcome', blurb: 'heading + intro + button',
-    blocks: [{ type: 'heading', text: 'Welcome', level: 1 },
-             { type: 'paragraph', text: 'A short intro paragraph. Supports **bold** and *italic*.' },
-             { type: 'button', label: 'Get started', style: 'pill', to: 'home' }] },
+    blocks: [{ type: 'heading', props: { text: 'Welcome', level: 1 } },
+             { type: 'paragraph', props: { text: 'A short intro paragraph. Supports **bold** and *italic*.' } },
+             { type: 'button', props: { label: 'Get started', style: 'pill', to: 'home' } }] },
   { name: 'About Me', icon: 'about', blurb: 'heading + paragraph + image',
-    blocks: [{ type: 'heading', text: 'About me', level: 2 },
-             { type: 'paragraph', text: 'Who I am and what I make.' },
-             { type: 'image', asset: firstAssetNameLazy(), alt: 'Portrait', width: 'medium', align: 'left', caption: '' }] },
+    blocks: [{ type: 'heading', props: { text: 'About me', level: 2 } },
+             { type: 'paragraph', props: { text: 'Who I am and what I make.' } },
+             { type: 'image', props: { asset: firstAssetNameLazy(), alt: 'Portrait', width: 'medium', align: 'left', caption: '' } }] },
   { name: 'Features', icon: 'features', blurb: 'heading + list + box',
-    blocks: [{ type: 'heading', text: 'Features', level: 2 },
-             { type: 'list', ordered: false, items: ['Fast', 'Simple', 'Ownable'] },
-             { type: 'box', variant: 'soft', title: 'Note', lines: ['Everything lives in one file.'] }] },
+    blocks: [{ type: 'heading', props: { text: 'Features', level: 2 } },
+             { type: 'list', props: { ordered: false, items: ['Fast', 'Simple', 'Ownable'] } },
+             { type: 'box', props: { variant: 'soft', title: 'Note', lines: ['Everything lives in one file.'] } }] },
   { name: 'Pricing', icon: 'pricing', blurb: 'heading + list + button',
-    blocks: [{ type: 'heading', text: 'Pricing', level: 2 },
-             { type: 'list', ordered: false, items: ['Starter — free', 'Pro — paid'] },
-             { type: 'button', label: 'Choose a plan', style: 'pill', to: 'home' }] },
+    blocks: [{ type: 'heading', props: { text: 'Pricing', level: 2 } },
+             { type: 'list', props: { ordered: false, items: ['Starter — free', 'Pro — paid'] } },
+             { type: 'button', props: { label: 'Choose a plan', style: 'pill', to: 'home' } }] },
   { name: 'Promo strip', icon: 'promo', blurb: 'strip + heading + button',
-    blocks: [{ type: 'strip', bg: '#e2e8e4', text: 'New drop out this week — **limited**', align: 'center', height: 'medium' },
-             { type: 'heading', text: 'New drop', level: 2 },
-             { type: 'button', label: 'See it', style: 'pill', to: 'home' }] },
+    blocks: [{ type: 'strip', props: { bg: '#e2e8e4', text: 'New drop out this week — **limited**', align: 'center', height: 'medium' } },
+             { type: 'heading', props: { text: 'New drop', level: 2 } },
+             { type: 'button', props: { label: 'See it', style: 'pill', to: 'home' } }] },
   { name: 'Photo gallery', icon: 'gallery', blurb: 'heading + gallery',
-    blocks: [{ type: 'heading', text: 'Gallery', level: 2 },
-             { type: 'gallery', assets: [], columns: 3, caption: '' }] },
+    blocks: [{ type: 'heading', props: { text: 'Gallery', level: 2 } },
+             { type: 'gallery', props: { assets: [], columns: 3, caption: '' } }] },
   { name: 'Contact', icon: 'contact', blurb: 'contact card + social links',
-    blocks: [{ type: 'contact_card', lines: [{ label: 'Email', value: 'me@example.com', url: '' }] },
-             { type: 'social_links', items: [{ network: 'Mastodon', url: 'https://', label: 'Mastodon' }] }] }
+    blocks: [{ type: 'contact_card', props: { lines: [{ label: 'Email', value: 'me@example.com', url: '' }] } },
+             { type: 'social_links', props: { items: [{ network: 'Mastodon', url: 'https://', label: 'Mastodon' }] } }] }
 ];
 /* the About Me preset needs a lazy asset: evaluated when the preset is rendered */
 export function firstAssetNameLazy() { return firstAsset(); }
