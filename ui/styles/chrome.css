@@ -203,6 +203,36 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 .wb-toolbar button.danger:hover { color: #eab1a6; background: #2e2823; }
 .wb-toolbar .tb-sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
 
+/* ============ projects modal ============ */
+
+.wb-modal-wide { width: min(560px, calc(100vw - 48px)); }
+.proj-label {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--dimmer); margin: 4px 0 6px;
+}
+.proj-rows { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.proj-row {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+.proj-err { color: #eab1a6; font-size: 12px; margin: 6px 0; min-height: 0; }
+.proj-err:empty { display: none; }
+.proj-manual { display: flex; gap: 8px; margin-top: 10px; }
+.proj-input {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font: 12px var(--ui);
+  padding: 6px 10px;
+  min-width: 0;
+}
+.proj-input:focus { outline: none; border-color: var(--accent); }
+
 /* ============ conflict modal (two-tab CAS) ============ */
 
 .wb-modal-backdrop {

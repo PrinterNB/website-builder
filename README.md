@@ -19,6 +19,17 @@ CSS + images: it runs on any static host, or straight off your disk.
 with the package. A site is a folder you can git-init, back up and hand around.
 First run seeds a two-page demo project; "Reset to blank project" clears it.
 
+### Switching projects from the editor
+
+The **Projects** button (top-left) opens a dialog with your recent project
+folders, **Open project…** / **New project…** (both raise the native macOS
+Finder folder picker via the server — the browser can't open one itself), and
+a manual absolute-path field for other operating systems. Picking a folder
+repoints the running server at it (seeding a demo project on first run, same
+as `--site`) and reloads the editor onto it. Unsaved edits ask before they're
+dropped. The recent list lives in `~/.wxb/recent.json` — user-level, never in
+the repo.
+
 ## Tests
 
     python3 -m tests                   # the full suite (~280 tests)

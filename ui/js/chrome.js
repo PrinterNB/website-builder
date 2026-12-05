@@ -6,6 +6,7 @@ import { renderCards } from './cards.js';
 import { renderSidebar } from './sidebar.js';
 import { refreshPageOptions } from './pages.js';
 import { doExport } from './export.js';
+import { initProjects } from './projects.js';
 import * as bridge from '../canvas/bridge.js';
 import * as controller from '../canvas/controller.js';
 
@@ -85,6 +86,7 @@ function setPresenting(on) {
 }
 
 export function initChrome() {
+  initProjects();
   if (RAIL) {
     var btns = RAIL.querySelectorAll ? RAIL.querySelectorAll('.rail-btn[data-panel]') : [];
     for (var i = 0; i < btns.length; i++) {

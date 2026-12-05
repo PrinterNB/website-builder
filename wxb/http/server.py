@@ -28,7 +28,8 @@ import socketserver
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import collections, const, migrate, paths, security, store, text, upload
+from .. import collections, const, migrate, paths, projects as projects_mod
+from .. import security, store, text, upload
 from ..assets import library as assets
 from ..export import do_export, make_zip
 from ..export import bundle as bundle_mod
@@ -161,6 +162,10 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._json({"ok": False, "error": "no project"})
             return
+        if p == "/api/projects":
+            self._json({"ok": True, "current": str(paths.SITE),
+                        "recent": projects_mod.recent()})
+            return
         if p == "/api/schema":
             self._send(200, "application/json", schema_json().encode("utf-8"))
             return
@@ -256,6 +261,30 @@ class Handler(BaseHTTPRequestHandler):
                             "model": c.model}, 409)
                 return
             self._json({"ok": True, "rev": rev})
+            return
+        if p == "/api/projects/pick":
+            # blocks this thread until the Finder dialog closes -- fine on a
+            # ThreadingHTTPServer, and the user is the one holding the dialog
+            path, err = projects_mod.pick_folder()
+            if path:
+                self._json({"ok": True, "path": path})
+            elif err:
+                self._json({"ok": False, "error": err})
+            else:
+                self._json({"ok": False, "cancelled": True})
+            return
+        if p == "/api/projects/open":
+            body = self._read_body()
+            try:
+                req = json.loads(body.decode("utf-8"))
+            except (UnicodeError, ValueError):
+                req = {}
+            raw = req.get("path") if isinstance(req, dict) else None
+            ok, detail = projects_mod.open_project(raw)
+            if ok:
+                self._json({"ok": True, "path": detail})
+            else:
+                self._json({"ok": False, "error": detail}, 400)
             return
         if p == "/api/render-blocks":
             body = self._read_body()
