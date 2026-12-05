@@ -9,10 +9,30 @@ CSS + images: it runs on any static host, or straight off your disk.
 
 ## Run it
 
-    python3 builder.py                  # serves http://localhost:8000, opens a tab
-    python3 builder.py --no-browser     # just serve; open the URL yourself
-    python3 builder.py --port 8123      # a different port
-    python3 builder.py --site ~/sites/mysite   # a different site folder
+Serve at the default address (opens a browser tab):
+
+```bash
+python3 builder.py
+```
+
+Just serve — open http://localhost:8000 yourself:
+
+```bash
+python3 builder.py --no-browser
+```
+
+Use a different port:
+
+```bash
+python3 builder.py --port 8123
+```
+
+Work on a different site folder (relocates `project.json`, assets, history
+and the export; the editor UI stays with the package):
+
+```bash
+python3 builder.py --site ~/sites/mysite
+```
 
 `--site DIR` (or `WXB_SITE=DIR`) relocates everything project-shaped —
 `project.json`, `assets/`, history, the export — while the editor UI stays
@@ -32,9 +52,18 @@ the repo.
 
 ## Tests
 
-    python3 -m tests                   # the full suite (~280 tests)
-    python3 -m tests --update-golden   # regenerate tests/golden/ after an
-                                       # INTENTIONAL renderer change
+The full suite (~280 tests):
+
+```bash
+python3 -m tests
+```
+
+Regenerate the frozen goldens — only after an **intentional** renderer change
+(the git diff is the review):
+
+```bash
+python3 -m tests --update-golden
+```
 
 `tests/golden/` freezes the exact rendered bytes of two fixture models
 (`tests/fixtures/`). The keystone invariant, checked against a real running
@@ -171,9 +200,11 @@ Honest list, same as the one in the product's own help copy:
 ## Hosting the export
 
 The exported folder is self-contained with relative links — any static host
-works:
+works. Quick local serve of the export:
 
-    python3 -m http.server 9000 -d export   # quick local serve
+```bash
+python3 -m http.server 9000 -d export
+```
 
 …or GitHub Pages / Netlify / Cloudflare Pages / drag-and-drop into any web
 server. Video embeds load their iframe from YouTube/Vimeo, so they need
