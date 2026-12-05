@@ -623,6 +623,9 @@ export function init() {
   bridge.on('wb:commit', function (msg) { updateProp(msg.id, msg.field, msg.value); });
   bridge.on('wb:key', function (msg) { handleKey(msg); });
   bridge.on('wb:drop', function (msg) { insertFromDrop(msg); });
+  bridge.on('wb:drag-enter', function () {
+    setStatus('Dragging', 'the canvas sees your drag — release over the page to drop');
+  });
   bridge.on('wb:link', function (msg) { followLink(msg.href); });
   bridge.on('wb:need-main', function () { patchMainNow(); });
 }

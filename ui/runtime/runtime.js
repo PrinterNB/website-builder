@@ -184,6 +184,7 @@
   /* ---------- drag to add (chips/presets from the parent panel) ---------- */
 
   var dragPreviewKey = null;
+  var dragActive = false;     // one wb:drag-enter per drag session
 
   function setWrappersDraggable(on) {
     var ws = document.querySelectorAll('[data-wb]');
@@ -214,6 +215,14 @@
       var mtypes = Array.prototype.slice.call(e.dataTransfer.types || []);
       e.dataTransfer.dropEffect = mtypes.indexOf('application/x-wxb-move') >= 0 ? 'move' : 'copy';
     }
+    if (!dragActive) {
+      /* first sight of our drag: light up the drop target (the ONLY feedback
+         on an empty canvas -- no blocks means no insertion mark) and tell the
+         parent, which shows it in the status bar */
+      dragActive = true;
+      document.body.classList.add('wb-drag-over');
+      send('wb:drag-enter', {});
+    }
     var ip = computeInsertionPoint(e.clientX, e.clientY);
     showInsertMark(ip);
     var key = ip.index + ':' + (ip.before ? ip.before.getAttribute('data-wb') : '');
@@ -223,8 +232,13 @@
     }
   });
 
+  function endDragHint() {
+    dragActive = false;
+    document.body.classList.remove('wb-drag-over');
+  }
+
   document.addEventListener('dragleave', function (e) {
-    if (!e.relatedTarget) { clearInsertMarks(); dragPreviewKey = null; }
+    if (!e.relatedTarget) { clearInsertMarks(); dragPreviewKey = null; endDragHint(); }
   });
 
   document.addEventListener('drop', function (e) {
@@ -237,6 +251,7 @@
     e.preventDefault();
     clearInsertMarks();
     dragPreviewKey = null;
+    endDragHint();
     var ip = computeInsertionPoint(e.clientX, e.clientY);
     var msg = { parentId: '__root__', index: ip.index };
     if (moveId) msg.moveId = moveId;
@@ -354,6 +369,9 @@
       document.head.appendChild(styleEl);
     }
     styleEl.textContent = css || '';
+    /* the fresh main.innerHTML has no draggable attributes -- re-arm, or
+       every block becomes un-draggable after the first insert/move */
+    if (!inline) setWrappersDraggable(true);
     if (selEl == null && beforeTop == null) { measure(selectedId); return; }
     var afterEl = selectedId ? nodeById(selectedId) : null;
     requestAnimationFrame(function () {
@@ -411,6 +429,9 @@
           el.outerHTML = nodes[i].html;
         }
         if (missing) send('wb:need-main', {});  /* structure drifted: full re-patch */
+        /* replaced wrappers come from the server WITHOUT draggable -- re-arm
+           or reorder-drag dies after the first patch */
+        if (!inline) setWrappersDraggable(true);
         measure(selectedId);
         break;
       }

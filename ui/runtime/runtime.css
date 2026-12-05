@@ -33,6 +33,14 @@
 .wb-insert-before::before { top: -4px; }
 .wb-insert-after::before { bottom: -4px; }
 
+/* dashed drop-target outline while a drag is over the page -- on an EMPTY
+   canvas this is the only feedback there is (no blocks = no insertion marks) */
+body.wb-drag-over main.content {
+  outline: 2px dashed #4f8c7e;
+  outline-offset: -10px;
+  border-radius: 4px;
+}
+
 /* presentation mode: no affordances at all */
 body.wb-present .wb-hover,
 body.wb-present .wb-selected { outline: none; }
