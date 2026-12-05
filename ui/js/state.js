@@ -106,8 +106,12 @@ export async function saveNow() {
       setStatus('Autosaved', 'saved — rev ' + S.rev);
       return true;
     } else if (r.status === 409 && j && j.conflict) {
-      if (typeof j.rev === 'number') S.rev = j.rev;
-      if (S.onConflict) S.onConflict(j.model, S.rev);
+      /* Deliberately NOT advancing S.rev here: autosave must keep conflicting
+         until the user resolves via the modal (Reload theirs / Overwrite with
+         mine). Advancing it made the next AUTOSAVE send a matching rev and
+         silently overwrite the other tab. */
+      setStatus('Save conflict', 'another tab saved first (server rev ' + String(j.rev) + ') — resolve in the dialog');
+      if (S.onConflict) S.onConflict(j.model, j.rev);
       else setStatus('Save conflict', 'another tab saved first (rev ' + S.rev + ') — reload the page');
       return false;
     } else if (r.status === 400) {

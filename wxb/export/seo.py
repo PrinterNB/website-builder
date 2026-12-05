@@ -8,6 +8,7 @@ http(s) URL before anything absolute is emitted (never half-absolute URLs).
 from html import escape as html_escape
 from urllib.parse import urlparse
 
+from wxb import collections as C
 from wxb import const, text
 
 
@@ -35,6 +36,11 @@ def _page_entries(model):
     out = []
     for p in model.get("pages", []):
         if not isinstance(p, dict):
+            continue
+        # item-template pages are never written as themselves (the collection
+        # fan-out emits one document per item) -- advertising the template URL
+        # would 404. Same skip as build_export_map.
+        if C.is_template_page(p):
             continue
         key = str(p.get("key") or "")
         if not const.PAGE_KEY_RE.match(key):

@@ -136,9 +136,22 @@ class ExportRouteTests(support.ServerCase):
 
     def test_export_traversal_is_404(self):
         self.install("demo.json")
-        for rel in ("..%2F..%2Fetc%2Fpasswd", "....//x", "sub/dir/file.txt"):
+        for rel in ("..%2F..%2Fetc%2Fpasswd", "....//x", "sub/dir/file.txt",
+                    # the charset includes ".", so a raw ".." segment passes
+                    # EXPORT_REL_RE -- export_rel_ok must reject it explicitly
+                    "../secret.txt", "sub/../../secret.txt"):
             status, _ = self.get("/export/" + rel)
             self.assertEqual(status, 404, msg="/export/%s was served" % rel)
+
+    def test_export_nested_paths_are_served(self):
+        # regression: EXPORT_REL_RE allowed only ONE directory level, so every
+        # collection export path (posts/<slug>/index.html) 404'd here
+        from tests.test_collections import _blog
+        support.save_model(_blog())
+        support.do_export(support.load_model())
+        status, body = self.get("/export/posts/hello/index.html")
+        self.assertEqual(status, 200, msg="/export/posts/hello/index.html 404 -- nested depth broken")
+        self.assertIn(b"<!DOCTYPE html>", body)
 
 
 class UiRouteTests(support.ServerCase):
@@ -341,6 +354,8 @@ class RenderPageTests(support.ServerCase):
         self.assertEqual(status, 200)
         j = json.loads(body)
         self.assertTrue(j["ok"])
+        # the client's staleness guard needs the key echoed back
+        self.assertEqual(j.get("key"), "home")
         # edit-mode wrappers present, header/footer elements present
         self.assertIn('data-wb="', j["html"])
         self.assertIn('<header class="site-header">', j["header"])

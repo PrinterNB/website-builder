@@ -13,6 +13,7 @@ editor while the user has it open". Two independent gates:
   sandbox no longer grants same-origin, so custom_html cannot fetch it either.
 """
 
+import hmac
 import secrets
 
 from . import paths
@@ -35,7 +36,9 @@ def origin_ok(origin):
 
 def csrf_ok(headers):
     got = headers.get("X-WXB-Token") if headers is not None else None
-    return got == TOKEN
+    if not isinstance(got, str):
+        return False
+    return hmac.compare_digest(got, TOKEN)   # constant-time, free
 
 
 def inject_csrf_meta(html_bytes):

@@ -60,8 +60,10 @@ window.addEventListener('message', function (e) {
   if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return;
   if (msg.t.indexOf('wb:') !== 0) return;
   /* before the handshake the runtime does not know our sid yet, so an echo is
-     still allowed; afterwards only our own session's frames count */
-  if (ready && msg.sid && msg.sid !== sid) return;
+     still allowed; afterwards ONLY messages carrying our sid count -- requiring
+     the nonce (not merely validating it when present) is what stops a
+     custom_html script in the frame from posting sid-less wb:* messages. */
+  if (ready && msg.sid !== sid) return;
 
   if (msg.t === 'wb:pong') return;   // liveness probe only
 

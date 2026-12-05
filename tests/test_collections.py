@@ -352,6 +352,30 @@ class ExportFanOutTests(support.Sandbox):
         self.assertIn("posts/hello/index.html", names)
         self.assertTrue([n for n in names if n.startswith("posts/hello-")], names)
 
+    def test_collision_suffix_from_item_id_is_slugified(self):
+        """Regression: the collision suffix interpolated the RAW item id into
+        the export path; ids are only checked for being a non-empty string, so
+        an id like "../../OUTSIDE" escaped the export directory."""
+        model = _blog()
+        model["items"]["posts"][1]["fields"]["slug"] = "hello"  # collides
+        model["items"]["posts"][1]["id"] = "z/../../../OUTSIDE"
+        names = [n for n, _ in build_export_map(model)]
+        for name in names:
+            self.assertNotIn("..", name.split("/"), name)
+        self.assertTrue([n for n in names if n.startswith("posts/hello-")], names)
+
+    def test_canonical_uses_doc_path_for_generated_docs(self):
+        """The canonical must be the document's real export path -- not a
+        synthetic key (_list_posts) and not a pre-collision slug."""
+        from wxb.render.page import render_page
+        model = _blog(site={"url": "https://x.example", "url_style": "files"})
+        coll = C.get_collection(model, "posts")
+        item = C.items_of(model, "posts")[0]
+        html = render_page(model, "post", "../../", item=item, collection=coll,
+                           doc_path="posts/hello/index.html")
+        self.assertIn('<link rel="canonical" href="https://x.example/posts/hello">', html)
+        self.assertNotIn("_list", html)
+
     def test_a_page_keyed_like_the_collection_wins(self):
         """dirs-style URLs put an authored page at <key>/index.html -- exactly
         where the generated listing wants to go. The author's page wins; the

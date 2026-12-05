@@ -383,6 +383,14 @@ def validate_model(m):
                 errors.append("duplicate page key: %s" % key)
             else:
                 seen.add(key)
+            # slug goes into export relpaths (export_name -> do_export); a
+            # hand-edited "../../x" would write outside export/. Same rule
+            # the client enforces (ui/js/dom.js SLUG_RE); empty = use key.
+            slug = p.get("slug")
+            if slug not in (None, "") and (not isinstance(slug, str)
+                                           or not const.SLUG_RE.match(slug)):
+                errors.append("%s.slug must match ^[a-z][a-z0-9-]{0,31}$ or be empty (got: %r)"
+                              % (where, slug))
             _validate_page_binding(p, where, coll_names, errors)
             if "blocks" in p and not isinstance(p["blocks"], list):
                 errors.append("%s.blocks must be a list" % where)

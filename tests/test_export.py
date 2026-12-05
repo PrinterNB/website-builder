@@ -43,6 +43,19 @@ class ExportMapTests(support.Sandbox):
         for asset in sorted(refs):
             self.assertIn("assets/" + asset, names)
 
+    def test_referenced_assets_recurses_into_containers(self):
+        # regression: a top-level-only walk silently dropped images nested in
+        # section/container/columns/column, so exported sites had broken imgs
+        model = support.fixture_model("demo.json")
+        model["pages"][0]["blocks"].append({
+            "id": "audit-sec", "type": "section", "props": {},
+            "children": [{
+                "id": "audit-cont", "type": "container", "props": {},
+                "children": [{
+                    "id": "audit-img", "type": "image",
+                    "props": {"asset": "nested-only.png", "alt": "deep"}}]}]})
+        self.assertIn("nested-only.png", support.referenced_assets(model))
+
     def test_referenced_assets_includes_overrides(self):
         model = support.fixture_model("kitchen-sink.json")
         names = support.referenced_assets(model)
@@ -70,6 +83,11 @@ class DoExportTests(support.Sandbox):
         leftovers = [p.name for p in support.paths_mod.EXPORT_DIR.iterdir()
                      if "tmp" in p.name]
         self.assertEqual(leftovers, [])
+        # the atomic swap stages siblings of export/ -- neither may survive
+        parent = support.paths_mod.EXPORT_DIR.parent
+        staged = [p.name for p in parent.iterdir()
+                  if ".tmp." in p.name or p.name.endswith(".prev")]
+        self.assertEqual(staged, [])
 
     def test_zero_pages_still_writes_style(self):
         model = {"meta": {"name": "Empty"}, "theme": {}, "pages": [],

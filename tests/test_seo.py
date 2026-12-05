@@ -110,6 +110,15 @@ class SeoFilesTests(support.Sandbox):
         self.assertNotIn("<loc>/", xml)
         self.assertNotIn("<loc>about", xml)
 
+    def test_sitemap_skips_item_template_pages(self):
+        # regression: build_export_map skips template pages but the sitemap
+        # advertised them -- a <loc> for a document that is never written
+        from tests.test_collections import _blog
+        m = _blog(site={"url": "https://x.example", "url_style": "files"})
+        xml = sitemap_xml(m).decode()
+        self.assertNotIn("/post", xml)          # the template page key
+        self.assertIn("<loc>https://x.example/</loc>", xml)
+
     def test_sitemap_none_without_url(self):
         self.assertIsNone(sitemap_xml(_model()))
         self.assertIsNone(sitemap_xml(_model(site={"url": "ftp://x"})))

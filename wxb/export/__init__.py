@@ -5,6 +5,7 @@ are appended by build_export_map, so POST /api/export and the zip share them.
 """
 
 import io
+import os
 import shutil
 import zipfile
 
@@ -52,11 +53,11 @@ def referenced_assets(model):
     deviation, plus every collection item's asset-kind field: an item page's
     hero image is referenced from model.items, not from a block)."""
     names = set()
-    for p in model.get("pages", []):
-        if not isinstance(p, dict):
-            continue
-        bl = p.get("blocks")
-        for b in (bl if isinstance(bl, list) else []):
+
+    def scan(blocks):
+        # recursive: images nested in section/container/columns/column count
+        # too -- a top-level-only walk silently dropped them from the export
+        for b in blocks if isinstance(blocks, list) else []:
             if not isinstance(b, dict):
                 continue
             t = b.get("type")
@@ -71,6 +72,14 @@ def referenced_assets(model):
                     for n in gnames:
                         if isinstance(n, str):
                             names.add(n)
+            kids = b.get("children")
+            if isinstance(kids, list):
+                scan(kids)
+
+    for p in model.get("pages", []):
+        if not isinstance(p, dict):
+            continue
+        scan(p.get("blocks"))
         for ov in (p.get("header_override"),):
             if isinstance(ov, dict) and ov.get("logo_asset"):
                 names.add(str(ov["logo_asset"]))
@@ -89,21 +98,37 @@ def referenced_assets(model):
 
 
 def do_export(model):
-    """Write the rendered set to disk. Returns dict for the HTTP response."""
-    if paths.EXPORT_DIR.is_dir():  # drop stale files from a previous export
-        shutil.rmtree(str(paths.EXPORT_DIR))
-    paths.EXPORT_DIR.mkdir(parents=True, exist_ok=True)
-    files = []
-    for name, data in build_export_map(model):
-        dest = paths.EXPORT_DIR / name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if name.startswith("assets/"):
-            src = paths.ASSETS_DIR / name[len("assets/"):]
-            shutil.copy2(str(src), str(dest))
-        else:
-            dest.write_bytes(data)
-        files.append(name)
-    return {"ok": True, "files": files, "path": str(paths.EXPORT_DIR)}
+    """Write the rendered set to disk, atomically. Returns dict for the HTTP
+    response.
+
+    Plan 8.3: never rmtree-then-write in place -- /export-view and
+    /export/<rel> would see a half-written tree, and two concurrent exports
+    would race. Build into export.tmp.<pid>/, then swap: old tree aside as
+    export.prev/, tmp renamed into place, prev dropped."""
+    files = build_export_map(model)   # render BEFORE touching the old tree
+    parent = paths.EXPORT_DIR.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    tmp = paths.EXPORT_DIR.with_name(paths.EXPORT_DIR.name + ".tmp.%d" % os.getpid())
+    prev = paths.EXPORT_DIR.with_name(paths.EXPORT_DIR.name + ".prev")
+    shutil.rmtree(str(tmp), ignore_errors=True)
+    shutil.rmtree(str(prev), ignore_errors=True)
+    tmp.mkdir(parents=True)
+    try:
+        for name, data in files:
+            dest = tmp / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            if name.startswith("assets/"):
+                src = paths.ASSETS_DIR / name[len("assets/"):]
+                shutil.copy2(str(src), str(dest))
+            else:
+                dest.write_bytes(data)
+        if paths.EXPORT_DIR.is_dir():
+            paths.EXPORT_DIR.rename(str(prev))   # swap, never rmtree-first
+        tmp.rename(str(paths.EXPORT_DIR))
+    finally:
+        shutil.rmtree(str(tmp), ignore_errors=True)
+        shutil.rmtree(str(prev), ignore_errors=True)
+    return {"ok": True, "files": [n for n, _ in files], "path": str(paths.EXPORT_DIR)}
 
 
 def make_zip(model):

@@ -40,6 +40,15 @@ from ..render.css import gen_css
 from ..render.page import render_page, render_main_payload
 from . import static
 
+
+class BodyTooLarge(Exception):
+    """Content-Length exceeded MAX_BODY -- rejected before buffering."""
+
+
+# Ceiling for ANY request body: the largest legitimate one is a .wxb bundle
+# (MAX_BUNDLE). Per-route caps stay smaller; this just bounds the buffer.
+MAX_BODY = bundle_mod.MAX_BUNDLE + 1024 * 1024
+
 # The preview iframe sandbox. allow-same-origin is deliberately NOT granted
 # (Phase 2 hardening): custom_html scripts cannot reach the editor API from
 # inside the frame. The editor iframe attribute in ui/index.html must match --
@@ -80,7 +89,15 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
         except (TypeError, ValueError):
             n = 0
-        return self.rfile.read(n) if n > 0 else b""
+        if n <= 0:
+            return b""
+        # Plan 9.5: reject on Content-Length BEFORE buffering. The per-route
+        # caps (MAX_UPLOAD / MAX_BUNDLE) used to fire only after the whole
+        # body sat in memory. This is the ceiling any route can accept; the
+        # smaller per-route checks still run after parse.
+        if n > MAX_BODY:
+            raise BodyTooLarge(n)
+        return self.rfile.read(n)
 
     def _json(self, obj, code=200):
         self._send(code, "application/json", json.dumps(obj))
@@ -102,6 +119,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self.route_post()
+        except BodyTooLarge:
+            self._send(413, "text/plain; charset=utf-8", "request body too large")
         except Exception as e:
             self._send(500, "text/plain; charset=utf-8", "handler failed: %r" % e)
 
@@ -288,7 +307,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "unknown page"}, 404)
                 return
             payload = render_main_payload(model, key)
-            self._json({"ok": True, "html": payload["html"], "css": payload["css"],
+            # "key" lets the client drop a stale patch that lands after the
+            # user switched pages (runMainPatch's staleness guard)
+            self._json({"ok": True, "key": key, "html": payload["html"], "css": payload["css"],
                         "header": payload["header"], "footer": payload["footer"]})
             return
         if p == "/api/restore":
@@ -425,7 +446,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": True, "rev": store.read_rev()})
 
     def route_export_file(self, rel):
-        if not const.EXPORT_REL_RE.match(rel):
+        if not const.export_rel_ok(rel):   # regex alone accepts ".." segments
             self._not_found("/export/" + rel)
             return
         f = paths.EXPORT_DIR / rel
@@ -442,6 +463,9 @@ class Handler(BaseHTTPRequestHandler):
                 if f.is_file():
                     names.append(str(f.relative_to(paths.EXPORT_DIR)).replace(os.sep, "/"))
         names.sort()
-        links = "".join('<a href="/export/%s">%s</a><br>' % (n, text.esc(n)) for n in names)
+        # escape BOTH: a filename from disk lands in the href (quote-safe
+        # esc), not just the label
+        links = "".join('<a href="/export/%s">%s</a><br>' % (text.esc(n), text.esc(n))
+                        for n in names)
         return ("<!doctype html><meta charset=\"utf-8\"><title>Export</title>"
                 "<h2>export/ (%d files)</h2>%s" % (len(names), links))

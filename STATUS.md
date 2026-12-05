@@ -1,6 +1,6 @@
 # STATUS — Wix-class builder build (checkpoint)
 
-Last updated: 2026-12-05, after Phase 2 pushed to GitHub (`382fba2`).
+Last updated: 2026-12-05 — ALL PHASES COMPLETE, final audit done, hardening batch committed.
 
 ## How to run / verify
 
@@ -14,76 +14,70 @@ Last updated: 2026-12-05, after Phase 2 pushed to GitHub (`382fba2`).
 
 ## Done (committed + pushed)
 
-- **Phase 0** `6b47f3a` — module split (`wxb/` package, `ui/js` ES modules, `ui/styles`), test
-  harness, static resolver, store cache+lock. Export byte-identical to pre-split baseline.
-- **Phase 1** `c23af67` — block registry (BlockSpec/FieldSpec, lazy self-loading), node ids +
-  props namespacing, v1→v2 migration (idempotent, render-stable vs goldens), `GET /api/schema`,
-  `POST /api/render-blocks`.
-- **Phase 2 server + Phase 3 server** `e229900` — sandbox drops `allow-same-origin`; Origin+CSRF
-  gates (`wxb/security.py`); edit-mode overlay (`render/overlay.py`, `ctx.edit`); in-frame
-  runtime (`ui/runtime/runtime.js|css` served at `/preview/editor.css|editor-runtime.js`);
-  `POST /api/render-page`; CAS `__rev`→409; server history (`site/.history`, `/api/history`,
-  `/api/restore`); atomic locked `do_export`; Wix shell markup + `chrome.css`; FieldSpecs for
-  all 16 types; containers (section/container/columns/column) with recursive rendering,
-  MAX_DEPTH=12, placement rules; responsive style overrides (generated whitelisted classes);
-  presets/theme-presets/swatches in schema (`wxb/templates/library.py`).
-- **Phase 2 client** `382fba2` — `ui/canvas/{bridge,controller,toolbar}.js` (sid handshake,
-  commit()-with-undo funnel, 120ms block patches, patch-main, patch-theme), `ui/js/{api,chrome}.js`
-  (CSRF transport, topbar/rail/panel host, conflict modal), panels rewired (cards/add/design/
-  menus/pages/upload/export route through controller; chips+presets draggable). CSRF token added
-  to upload/export fetches post-review.
+- **Phase 0** — module split (`wxb/` package, `ui/js` ES modules, `ui/styles`), test harness,
+  static resolver, store cache+lock. Export byte-identical to the pre-split baseline.
+- **Phase 1** — block registry (BlockSpec/FieldSpec, lazy self-loading), node ids + props
+  namespacing, v1→v2 migration (idempotent, render-stable vs goldens), `/api/schema`,
+  `/api/render-blocks`.
+- **Phase 2** — sandbox without `allow-same-origin`; Origin+CSRF gates (`wxb/security.py`);
+  edit-mode overlay; in-frame runtime (`ui/runtime/`); `/api/render-page`; CAS `__rev`→409;
+  server history + `/api/restore`; atomic locked export; Wix shell + chrome.css.
+- **Phase 3** — schema-driven inspector covering all 18 field kinds, layers tree.
+- **Phase 4** — media (dimension sniffing, thumbs), SEO (site.url, dirs slugs, sitemap/robots/
+  404/canonical/JSON-LD), custom code, templates library.
+- **Phase 5** — .wxb bundles + safe import, `--site/--port/WXB_SITE`, form block, collections/
+  blog engine (fan-out, RSS, search.json + search.js, static pagination, draft filtering),
+  Data rail tab + bundle UI.
+- **Final pass** `4b784fe` — README rewrite, dead-code sweep, search.js emission.
+- **Audit hardening** (this commit) — after a full read-only audit vs the plan:
+  - `referenced_assets` recurses into container children (nested images were dropped
+    from exports; `f61a642` fixed props, this fixed depth).
+  - `do_export` builds into `export.tmp.<pid>/` then swaps (plan §8.3) — no more
+    half-written trees or rmtree-then-write races.
+  - `page.slug` validated (`const.SLUG_RE`, same rule as the client) — slug lands in
+    export relpaths; traversal-shaped slugs are now rejected at validation.
+  - `_unique_slugs` collision suffix goes through `slugify` (raw item ids could carry
+    `../` into export paths).
+  - `EXPORT_REL_RE` allows arbitrary depth (collection paths 404'd in `/export`) and
+    `const.export_rel_ok` rejects `..`/`.` segments (raw `..` passed the old charset).
+  - `/export-view` escapes the href, not just the label.
+  - bridge.js postMessage guard now REQUIRES the sid after handshake (sid-less
+    `wb:*` from a custom_html script used to mutate the model).
+  - controller.js `updateProp`/`removeProp`/`updateStyleMobile` push onto the undo
+    stack (inspector + inline edits were not undoable); `runBlockPatch` finds nested
+    blocks via recursive `findBlock` (container-child edits never patched the canvas).
+  - 409 no longer advances `S.rev` — autosave keeps conflicting until the modal is
+    resolved; "Overwrite with mine" is now an explicit force save (no `__rev`).
+  - `/api/render-page` echoes `key` (client staleness guard was dead code).
+  - `_read_body` rejects oversized Content-Length before buffering (plan §9.5, 413).
+  - bundle manifest/project reads go through `_read_bounded` (decompression cap).
+  - CSRF token compared with `hmac.compare_digest`.
+  - sitemap skips item-template pages; canonical derives from `ctx.doc_path` (generated
+    listing pages no longer advertise `/_list_...` URLs).
+  - 285 tests green, goldens byte-identical.
 
-## Done since the checkpoint
+## Known plan gaps (deliberately not built — report to user)
 
-- **Phase 4 server** committed `b04e9ab` (media/SEO/custom-code/templates; 157 tests).
-- **Phase 3 client** committed `5ff9355` (schema-driven inspector + controls covering all 18
-  kinds, layers tree, buildCard/fields.js/upload.js deleted, schema.js accessors, controller
-  addChild/moveChild/removeProp/updateStyleMobile + recursive findBlock).
-
-- **Phase 5 server** committed `412259b`: .wxb bundles + safe import, --site/--port/WXB_SITE
-  (paths.configure), form block (netlify/endpoint/mailto + honeypot), collections/blog engine
-  (refs, collection_list/item, export fan-out incl. RSS + search.json + static pagination,
-  draft filtering). 277 tests green. Also fixed a .gitignore bug that had silently dropped
-  wxb/export/seo.py from the Phase 4 commit. Deferred: vanilla search.js for the exported
-  site, tag-page pagination, rich_text block.
-
-## In flight (uncommitted, do not disturb)
-
-- **Phase 5 client agent** — owns `ui/`: bundle download/import UI (confirm modal via
-  /api/bundle/info), new "Data" rail tab (collections manager, item editor, page binding),
-  all mutations through controller.commit.
-
-## Remaining (NOT started — do not begin without explicit go-ahead)
-
-1. **Verify + commit the Phase 5 server agent** (run `python3 -m tests`, commit wxb/+tests/+
-   builder.py selectively — ui/ belongs to nobody right now; push with noreply identity).
-2. **Phase 5 client UI** (bundles import/export buttons, collections/items editor, search
-   widget) — launch once the Phase 5 server agent reports, so the client builds against the
-   FINAL route/response shapes.
-3. **Phase 4 client UI** — media picker panel (grid + upload w/ browser-side thumbs via
-   canvas.toBlob webp → `POST /api/upload?name=x.640.webp&kind=thumb`), SEO/site-settings
-   panel (site.url, url_style, per-page slug/seo), custom-code editor (danger-badged, third
-   raw-injection surface), template gallery applying `templates` from schema.
-3. **Phase 5** — (a) collections/blog: `collections[]`+`items{}` model, item-template pages
-   (`page.template`), `ref`-bound blocks, `collection_list`/`collection_item` blocks, export
-   fan-out (`posts/<slug>/index.html` + listing + tags + `feed.xml` via xml.etree +
-   `search.json` + ~40-line vanilla search.js), draft filtering; (b) form builder: `form`
-   block, modes netlify/endpoint/mailto, limits copy in UI; (c) `.wxb` bundles: zip +
-   manifest.json (sha256s, model_version guard), safe import (no extractall, size/count caps,
-   incoming dir + atomic swap, keep one .prev gen), `GET/POST /api/bundle`,
-   `POST /api/bundle/info`; (d) `--site <dir>` / `WXB_SITE` via a SiteLayout in `wxb/paths.py`
-   (modules already read `paths.X` at call time — mostly mechanical).
-4. **Final pass** — full e2e per plan §15, README rewrite (structure/tests/limits), delete
-   dead code (`ui/js/sidebar.js` old-shell refs; `fields.js` if the Phase 3 agent didn't),
-   version-history panel UI if room.
+1. **Design system (§10.3)** — no `design.{fonts,palette,spacing,radius,text_styles}`
+   model section, no `--sp-*`/`--radius-*`/`--font-*` CSS vars, no web-font path.
+   Themes/presets/swatches cover most of the user-visible need.
+2. **Nav builder (§10.5)** — no `model.nav`, no dropdown/sticky menus; header buttons
+   are a flat list.
+3. **Media library grid picker** — uploads exist with thumbs, but picking is a
+   `<datalist>`, not a visual grid; no browser-side `toBlob` thumb generation.
+4. **Template gallery client** — full-page templates ship in the schema; no gallery UI
+   applies them yet.
+5. **`builder.py --check` (§15.2)** — validate-only CLI flag not implemented.
+6. **"Limits" section in the Export panel (§10.9)** — limits live in the README instead.
+7. Older deferrals: rich_text block, tag-page pagination, drag-into-container,
+   date-kind control, version-history panel UI.
 
 ## Known quirks / decisions
 
 - `moveBlockTo(id, index)` uses FINAL-position semantics (documented in controller.js).
 - Editor commits use `PrinterNB@users.noreply.github.com` (GitHub blocks the iCloud email).
-- Client-side fallbacks (KNOWN_TYPES/TYPE_LABELS/PRESETS constants) intentionally remain for
+- Client-side fallbacks (KNOWN_TYPES/TYPE_LABELS/PRESETS) intentionally remain for
   schema-less boot; schema wins when loaded.
-- `ui/js/sidebar.js` still references dead shell ids (#sidebar/#collapse-btn/#device-read) —
-  harmless no-ops, cleanup listed in Remaining.
-- Git history: Phase 0–2 commits were rewritten (commit-tree) to fix author email; trees and
-  messages unchanged.
+- Never regenerate `tests/golden/` without an intentional, listed reason.
+- Commit trailer: `Co-Authored-By: Qwen4:35B (512K context) <noreply@anthropic.com>`,
+  message must end with exactly ONE newline after it (GitHub badge requirement).

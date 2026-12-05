@@ -143,7 +143,10 @@ def read_bundle(blob):
         if "manifest.json" not in zf.namelist():
             raise BundleError("no manifest.json in the bundle")
         try:
-            manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+            # _read_bounded, not zf.read: a 39KB bundle can carry a manifest
+            # that expands to gigabytes (extraction caps don't cover this read)
+            manifest = json.loads(
+                _read_bounded(zf, zf.getinfo("manifest.json")).decode("utf-8"))
         except (UnicodeError, ValueError) as e:
             raise BundleError("manifest.json is not valid JSON: %s" % e)
     except BaseException:
@@ -178,8 +181,9 @@ def bundle_info(blob):
         project = None
         if "project.json" in zf.namelist():
             try:
-                project = json.loads(zf.read("project.json").decode("utf-8"))
-            except (UnicodeError, ValueError):
+                project = json.loads(
+                    _read_bounded(zf, zf.getinfo("project.json")).decode("utf-8"))
+            except (UnicodeError, ValueError, BundleError):
                 project = None
     finally:
         zf.close()

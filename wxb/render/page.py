@@ -51,8 +51,12 @@ def _seo_head(model, page, key, ctx, url_path=None):
     if not url:
         return []
     out = []
-    if url_path is None:
-        fname = text.export_name(model, key)
+    if url_path is None or ctx.doc_path:
+        # ctx.doc_path is the AUTHORITATIVE export path for generated
+        # collection documents (it already reflects slug-collision
+        # disambiguation and synthetic listing keys, which a canonical built
+        # from the page key cannot know about).
+        fname = ctx.doc_path or text.export_name(model, key)
         url_path = (fname[:-len("index.html")].rstrip("/")
                     if fname.endswith("index.html") else fname)
     out.append('<link rel="canonical" href="%s">'

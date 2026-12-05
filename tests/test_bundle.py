@@ -188,7 +188,9 @@ class RefusedBundleTests(support.Sandbox):
         bundle_mod.MAX_UNCOMPRESSED = 512
         try:
             blob = bundle_mod.build_bundle(support.load_model())
-            self._refused(blob, "max 512")
+            # "unpacks past 512": with the cap this low the manifest read
+            # (_read_bounded) trips before extraction does
+            self._refused(blob, "unpacks past 512")
         finally:
             bundle_mod.MAX_UNCOMPRESSED = original
 

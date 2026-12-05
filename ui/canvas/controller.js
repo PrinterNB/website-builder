@@ -48,6 +48,24 @@ function fireSelection() {
 /* label + mutate: snapshot BEFORE, run the mutation, push, autosave. Rapid
    repeats of the same label (typing a heading letter by letter) coalesce into
    one history entry, keeping the ORIGINAL before-snapshot. */
+/* The undo-stack half of commit(), for the hot prop-write path: those mutate
+   in place (no mutate callback, no syncFields) but MUST still land on the
+   undo stack, or every inspector/canvas text edit is unundoable. Same label
+   coalescing as commit(): 800ms window, cap 100. */
+function pushUndo(label) {
+  var before = deepCopy(S.model);
+  var now = Date.now();
+  var top = undoStack.length ? undoStack[undoStack.length - 1] : null;
+  if (top && top.label === label && (now - top.at) < COALESCE_MS) {
+    top.at = now;
+  } else {
+    undoStack.push({ label: label, before: before, at: now });
+    while (undoStack.length > MAX_HISTORY) undoStack.shift();
+  }
+  redoStack.length = 0;
+  fireHistory(label);
+}
+
 export function commit(label, mutate, opts) {
   if (!S.model || typeof mutate !== 'function') return false;
   var before = deepCopy(S.model);
@@ -337,6 +355,7 @@ export function updateProp(id, key, value) {
   var props = (found.block.props && typeof found.block.props === 'object')
     ? found.block.props : (found.block.props = {});
   if (props[key] === value) return false;
+  pushUndo('prop:' + id + ':' + key);
   props[key] = value;
   S.dirty = true;
   scheduleSave();
@@ -353,6 +372,7 @@ export function removeProp(id, key) {
   if (!found.block) return false;
   var props = found.block.props;
   if (!props || typeof props !== 'object' || !(key in props)) return false;
+  pushUndo('prop:' + id + ':' + key);
   delete props[key];
   S.dirty = true;
   scheduleSave();
@@ -374,6 +394,7 @@ export function updateStyleMobile(id, key, value) {
   var mob = (style && style.mobile && typeof style.mobile === 'object') ? style.mobile : null;
   if (empty) {
     if (!mob || !(key in mob)) return false;
+    pushUndo('style:' + id + ':' + key);
     delete mob[key];
     if (!mob || Object.keys(mob).length === 0) {
       if (style) {
@@ -385,6 +406,7 @@ export function updateStyleMobile(id, key, value) {
     if (!style) style = (node.style = {});
     if (!style.mobile || typeof style.mobile !== 'object') style.mobile = {};
     if (style.mobile[key] === value) return false;
+    pushUndo('style:' + id + ':' + key);
     style.mobile[key] = value;
   }
   S.dirty = true;
@@ -496,13 +518,12 @@ async function runBlockPatch() {
   var ids = [];
   for (var k in pendingBlocks) { ids.push(k); delete pendingBlocks[k]; }
   if (!ids.length) return;
-  var pg = currentPage();
-  var blocks = (pg && Array.isArray(pg.blocks)) ? pg.blocks : [];
+  // findBlock walks children too: a top-level-only scan never matched blocks
+  // nested in containers, so their edits silently stopped reaching the canvas
   var want = [];
-  for (var i = 0; i < blocks.length; i++) {
-    var b = blocks[i];
-    if (!b || typeof b !== 'object' || b.id == null) continue;
-    if (ids.indexOf(String(b.id)) >= 0 && want.indexOf(b) < 0) want.push(b);
+  for (var i = 0; i < ids.length; i++) {
+    var f = findBlock(ids[i]);
+    if (f.block && want.indexOf(f.block) < 0) want.push(f.block);
   }
   if (!want.length) return;
   var r = await postJson('/api/render-blocks', { blocks: want });

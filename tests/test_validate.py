@@ -33,6 +33,18 @@ class ValidateModelTests(support.Sandbox):
         m["pages"][0]["key"] = "Not A Key!"
         self.assertTrue(any("key must match" in e for e in support.validate_model(m)))
 
+    def test_bad_page_slug(self):
+        # slug lands in export relpaths -- traversal-shaped slugs must be
+        # rejected at validation, not just at export time
+        m = self._base()
+        m["pages"][0]["slug"] = "../../PWNED"
+        self.assertTrue(any("slug must match" in e for e in support.validate_model(m)))
+        m["pages"][0]["slug"] = "Meet Me"
+        self.assertTrue(any("slug must match" in e for e in support.validate_model(m)))
+        m["pages"][0]["slug"] = "meet-me"      # legal
+        m["pages"][1]["slug"] = ""             # empty = fall back to key
+        self.assertFalse([e for e in support.validate_model(m) if "slug" in e])
+
     def test_theme_requirements(self):
         m = self._base()
         del m["theme"]["font"]

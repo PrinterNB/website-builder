@@ -103,11 +103,14 @@ def _unique_slugs(model, key, items):
     for item in items:
         slug = C.item_slug(model, key, item)
         if slug in seen:
-            slug = "%s-%s" % (slug, item.get("id") or len(seen))
+            # the id suffix goes through slugify: item ids are only checked
+            # for being a non-empty string, and a raw id ("../../OUTSIDE")
+            # interpolated here escapes the export directory.
+            suffix = C.slugify(str(item.get("id") or "")) or str(len(seen))
+            slug = "%s-%s" % (slug, suffix)
             n = 1
             while slug in seen:
-                slug = "%s-%s-%d" % (C.item_slug(model, key, item),
-                                     item.get("id") or len(seen), n)
+                slug = "%s-%s-%d" % (C.item_slug(model, key, item), suffix, n)
                 n += 1
         seen[slug] = item
         out.append((item, slug))

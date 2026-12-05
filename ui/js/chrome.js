@@ -196,10 +196,11 @@ async function reloadTheirs() {
 }
 
 async function overwriteTheirs() {
-  S.rev = Number(S.rev) || 0;
+  /* No __rev on purpose: the server treats an absent CAS token as a force
+     save, and THIS is the explicit user choice to overwrite. Autosave keeps
+     its stale rev after a 409 so it can never silently overwrite. */
   var body = JSON.parse(JSON.stringify(S.model));
-  body.__rev = S.rev;
-  setStatus('Overwriting', 'POST /api/project with __rev ' + S.rev);
+  setStatus('Overwriting', 'POST /api/project (force save)');
   var r = await postJson('/api/project', body);
   if (r.status === 409 && r.body && r.body.conflict) {
     /* the other tab moved again while we were deciding */
