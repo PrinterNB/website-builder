@@ -1,4 +1,5 @@
 import { mkEl, setAttr, setStatus, EXPORT_PANEL } from './dom.js';
+import { csrfToken } from './api.js';
 import { S, markDirty, syncFields, blankPage } from './state.js';
 import { renderCards } from './cards.js';
 import { refreshPreview } from './preview.js';
@@ -45,7 +46,7 @@ export async function doExport() {
   setStatus('Exporting', 'POST /api/export');
   try {
     syncFields();
-    var r = await fetch('/api/export', { method: 'POST' });
+    var r = await fetch('/api/export', { method: 'POST', headers: { 'X-WXB-Token': csrfToken() } });
     if (r.status !== 200) {
       setStatus('Export failed', 'HTTP ' + r.status + ' on POST /api/export');
       return;

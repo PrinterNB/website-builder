@@ -1,4 +1,5 @@
 import { mkEl, setAttrGet } from './dom.js';
+import { csrfToken } from './api.js';
 import { S, markDirty, syncFields } from './state.js';
 import { renderCards } from './cards.js';
 import { refreshAssetOptions } from './pages.js';
@@ -19,6 +20,7 @@ export async function uploadFromFile(card) {
   try {
     var r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), {
       method: 'POST',
+      headers: { 'X-WXB-Token': csrfToken() },
       body: f
     });
     if (r.status === 200) {

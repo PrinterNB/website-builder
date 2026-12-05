@@ -304,15 +304,14 @@ export function moveBlock(from, to) {
   syncFields();
   var block = arr[from];
   var id = (block && typeof block === 'object' && typeof block.id === 'string') ? block.id : null;
-  var target = (to > from) ? to - 1 : to;   // index among the blocks that survive the splice-out
   if (id) {
     commit('move', function () {
       var a2 = pg.blocks;
       var at = indexOfBlock(pg, block);
       if (at < 0) return;
       var moved = a2.splice(at, 1)[0];
-      a2.splice(target, 0, moved);
-      S.selectedIdx = target;
+      a2.splice(to, 0, moved);   // `to` is a final position, so no shift needed
+      S.selectedIdx = to;
     }, { patch: 'main' });
     S.selectedId = id;
     if (bridge.isReady()) bridge.post({ t: 'wb:select', ids: [id] });

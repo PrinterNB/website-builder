@@ -241,9 +241,10 @@ function clampIndex(i, len) {
   return Math.max(0, Math.min(len, Math.round(n)));
 }
 
-/* index is a position in the CURRENT order; when the block moves down its own
-   index shifts by one after the splice-out, which the caller has already
-   accounted for (runtime sends a position among the surviving wrappers). */
+/* index is a FINAL position: where the block should sit in the page once the
+   move is done (0 = first). That is the same coordinate the runtime reports for
+   a drop, so no adjust-when-moving-down arithmetic is needed here -- the caller
+   (insertFromDrop) only translates a same-page reorder. */
 export function moveBlockTo(id, index) {
   var found = findBlock(id);
   if (!found.block) return false;
@@ -300,12 +301,14 @@ export function updateProp(id, key, value) {
 }
 
 /* a drop from the runtime: a chip type, a preset index, or an existing block
-   being reordered */
+   being reordered. The runtime's index counts top-level wrappers of
+   main.content, which after a same-page reorder is exactly the final position. */
 export function insertFromDrop(msg) {
   var m = msg || {};
   var index = m.index;
   if (m.moveId) {
-    if (!moveBlockTo(m.moveId, index)) setStatus('Drop refused', 'that block is no longer on this page');
+    if (findBlock(m.moveId).block == null) { setStatus('Drop refused', 'that block is no longer on this page'); return; }
+    if (!moveBlockTo(m.moveId, index)) setStatus('Drop ignored', 'that block is already there');
     return;
   }
   if (m.presetId != null && m.presetId !== '') {
