@@ -61,6 +61,66 @@ def css_font(value):
     return const.FONTS.get(str(value or ""), const.FONTS[const.FONT_DEFAULT])
 
 
+import re as _re
+
+_CONTAINER_TYPES = ("section", "container", "columns", "column")
+_OVERRIDE_ID_RE = _re.compile(r"\A[A-Za-z0-9_-]+\Z")
+_MAX_WALK_DEPTH = 24
+
+
+def _scan_model(model):
+    """Walk every page's block tree: which container types are used, and the
+    per-breakpoint align overrides to emit as generated classes (plan 7.4).
+    Values pass a strict whitelist -- nothing else from the model can reach
+    the stylesheet."""
+    uses = set()
+    tablet, mobile = [], []
+
+    def walk(nodes, depth):
+        if not isinstance(nodes, list) or depth > _MAX_WALK_DEPTH:
+            return
+        for n in nodes:
+            if not isinstance(n, dict):
+                continue
+            if n.get("type") in _CONTAINER_TYPES:
+                uses.add(n.get("type"))
+            nid, style = n.get("id"), n.get("style")
+            if isinstance(nid, str) and _OVERRIDE_ID_RE.match(nid) and isinstance(style, dict):
+                for bp, store in (("tablet", tablet), ("mobile", mobile)):
+                    ov = style.get(bp)
+                    if isinstance(ov, dict) and ov.get("align") in ("left", "center", "right"):
+                        a = ov["align"]
+                        store.append(".wb-%s__%s-align-%s{text-align:%s}" % (nid, bp, a, a))
+            walk(n.get("children"), depth + 1)
+
+    for pg in model.get("pages", []):
+        if isinstance(pg, dict):
+            walk(pg.get("blocks"), 0)
+    return uses, tablet, mobile
+
+
+_CONTAINER_CSS = [
+    ".wb-section{padding:30px 22px;margin:1.4em 0}",
+    ".wb-container{margin:0 auto}",
+    ".wb-container-small{max-width:33%}.wb-container-medium{max-width:60%}"
+    ".wb-container-wide{max-width:85%}.wb-container-full{max-width:100%}",
+    ".wb-con-align-left{margin-left:0;margin-right:auto}"
+    ".wb-con-align-center{margin-left:auto;margin-right:auto}"
+    ".wb-con-align-right{margin-left:auto;margin-right:0}",
+    ".wb-columns{display:grid}",
+    ".wb-columns-2{grid-template-columns:repeat(2,1fr)}"
+    ".wb-columns-3{grid-template-columns:repeat(3,1fr)}"
+    ".wb-columns-4{grid-template-columns:repeat(4,1fr)}",
+    ".wb-column{min-width:0;display:flex;flex-direction:column}",
+    ".wb-col-align-top{justify-content:flex-start}"
+    ".wb-col-align-middle{justify-content:center}"
+    ".wb-col-align-bottom{justify-content:flex-end}",
+    ".wb-col-text-left{text-align:left}.wb-col-text-center{text-align:center}"
+    ".wb-col-text-right{text-align:right}",
+    ".wb-anchor-target{display:block}",
+]
+
+
 def gen_css(model):
     """Generated theme CSS. Byte-identical for /preview/style.css and export/style.css."""
     th = model.get("theme") if isinstance(model.get("theme"), dict) else {}
@@ -124,4 +184,15 @@ def gen_css(model):
         ".gallery{grid-template-columns:1fr}.strip-low{padding:9px 16px}.strip-medium{padding:16px 16px}"
         ".strip-tall{padding:28px 16px}.box-panel{padding:13px 14px}.video-card{padding:11px 14px}.video-frame{margin:0.8em 0}}",
     ]
+    # structural containers + responsive overrides: emitted ONLY when the model
+    # actually uses them, so style.css stays byte-stable for simpler sites
+    uses, tablet_over, mobile_over = _scan_model(model)
+    if uses:
+        parts.extend(_CONTAINER_CSS)
+        parts.append("@media (max-width:768px){.wb-columns-3,.wb-columns-4{grid-template-columns:repeat(2,1fr)}}")
+        parts.append("@media (max-width:480px){.wb-cols-stack{grid-template-columns:1fr}}")
+    if tablet_over:
+        parts.append("@media (max-width:768px){" + "".join(tablet_over) + "}")
+    if mobile_over:
+        parts.append("@media (max-width:480px){" + "".join(mobile_over) + "}")
     return "\n".join(parts) + "\n"

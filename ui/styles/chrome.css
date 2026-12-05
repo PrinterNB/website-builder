@@ -1,0 +1,227 @@
+/* Wix-style editor chrome: top bar (48px) | icon rail (56px) | panel | stage.
+   Editor vars are --wb-* / the tokens.css vars; the SITE theme never touches
+   any of this (two namespaces, no crossover). */
+
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+/* ============ top bar ============ */
+
+#topbar {
+  flex: none;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  background: #1a1e22;
+  border-bottom: 1px solid var(--line);
+}
+.tb-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.tb-logo { color: var(--accent-ink); font-size: 18px; line-height: 1; }
+.tb-site {
+  font-size: 13px; font-weight: 700; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tb-center { display: flex; align-items: center; gap: 8px; flex: none; }
+.tb-right { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; }
+
+.tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--dim);
+  font: 12px var(--ui);
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.tb-btn svg { width: 16px; height: 16px; }
+.tb-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); background: var(--card-hi); }
+.tb-btn:disabled { opacity: 0.4; cursor: default; }
+.tb-btn.tb-primary { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.tb-btn.tb-primary:hover { background: var(--accent); color: #10201b; }
+.tb-btn[data-active="1"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
+
+/* ============ shell: rail | panel | stage ============ */
+
+#shell { flex: 1; display: flex; flex-direction: row; align-items: stretch; min-height: 0; }
+
+#rail {
+  flex: none;
+  width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 0;
+  background: #171b1f;
+  border-right: 1px solid var(--line);
+}
+.rail-btn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dimmer);
+  cursor: pointer;
+}
+.rail-btn svg { width: 20px; height: 20px; }
+.rail-btn:hover { color: var(--ink); background: var(--card); }
+.rail-btn[data-active="1"] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+#panel {
+  flex: none;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  transition: width 260ms cubic-bezier(0.22, 0.8, 0.24, 1), margin 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+#panel[data-open="0"] { width: 0; border-right: none; }
+#panel[data-open="0"] .panel-head-bar,
+#panel[data-open="0"] .panel-scroll { opacity: 0; pointer-events: none; }
+
+.panel-head-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #1a1e22;
+  border-bottom: 1px solid var(--line);
+  transition: opacity 160ms linear;
+}
+#panel-title { font-size: 13px; font-weight: 700; letter-spacing: 0.03em; }
+.panel-head-bar .tb-btn svg { width: 13px; height: 13px; }
+
+.panel-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 14px 16px;
+  transition: opacity 160ms linear;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+/* tab visibility: only the active tab's groups show */
+#panel .group[data-tab] { display: none; }
+#panel[data-tab="add"] .group[data-tab="add"],
+#panel[data-tab="pages"] .group[data-tab="pages"],
+#panel[data-tab="design"] .group[data-tab="design"],
+#panel[data-tab="layers"] .group[data-tab="layers"],
+#panel[data-tab="settings"] .group[data-tab="settings"] { display: block; }
+/* collapsed accordion groups still win over tab visibility */
+#panel .group[data-open="0"] .gbody,
+#panel .group[data-open="0"] .gbody2 { display: none; }
+
+/* ============ stage: the desk the page sheet sits on ============ */
+
+#stage {
+  flex: 1 1 auto;
+  min-width: 240px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 12px 16px 16px;
+  background: var(--bg-deep);
+}
+
+#frame-wrap { position: relative; flex: 1; display: flex; justify-content: center; }
+#frame-wrap[data-device="desktop"] { width: 100%; }
+#frame-wrap[data-device="tablet"] { width: min(100%, 768px); margin: 0 auto; }
+#frame-wrap[data-device="phone"] { width: min(100%, 390px); margin: 0 auto; }
+
+#preview-frame {
+  width: 100%;
+  height: 100%;
+  min-height: 420px;
+  border: 1px solid #0c0f12;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: var(--sh-sheet);
+}
+.frame-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -6px -6px;
+  border: 1px dashed var(--line-soft);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+/* floating block toolbar layer: sits over the iframe, never inside it */
+#toolbar-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+.wb-toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  background: #14171a;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  box-shadow: var(--sh-2);
+  pointer-events: auto;
+  transform: translate(-50%, -100%);
+}
+.wb-toolbar button {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+.wb-toolbar button svg { width: 15px; height: 15px; }
+.wb-toolbar button:hover { color: var(--ink); background: var(--card-hi); }
+.wb-toolbar button.danger:hover { color: #eab1a6; background: #2e2823; }
+.wb-toolbar .tb-sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+
+/* ============ conflict modal (two-tab CAS) ============ */
+
+.wb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 12, 14, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.wb-modal {
+  width: min(440px, calc(100vw - 48px));
+  background: var(--panel, #262b30);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: var(--sh-sheet);
+}
+.wb-modal h3 { margin: 0 0 8px; font-size: 14px; }
+.wb-modal p { margin: 0 0 14px; font-size: 12.5px; color: var(--dim); line-height: 1.5; }
+.wb-modal .wb-modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.wb-modal .tb-btn.destructive:hover { border-color: var(--err); color: #eab1a6; }

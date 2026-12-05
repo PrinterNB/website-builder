@@ -2,6 +2,7 @@ import { mkEl, setAttr, setAttrGet, deepCopy, setStatus, blockName, SEC_BODY, AD
 import { iconNode } from './icons.js';
 import { S, currentPage, pageKeys, markDirty, syncFields, firstAsset, firstAssetNames, newBlockId } from './state.js';
 import { renderCards } from './cards.js';
+import { commit } from '../canvas/controller.js';
 
 /* ---------- 4. add elements (chips) + add sections (presets) ---------- */
 
@@ -43,6 +44,7 @@ export function renderChips() {
         btn.appendChild(rawTag);
       }
       bindChipClick(btn);
+      bindChipDrag(btn, type);
       row.appendChild(btn);
     }
     ADD_BODY.appendChild(row);
@@ -51,6 +53,19 @@ export function renderChips() {
 export function bindChipClick(btnNode) {
   btnNode.addEventListener('click', function (ev) {
     appendBlock(btnNode.getAttribute('data-block'));
+  });
+}
+
+/* Drag a chip onto the canvas: the runtime reads application/x-wxb-block on
+   drop and reports it back as a wb:drop message. */
+export function bindChipDrag(btnNode, type) {
+  setAttr(btnNode, 'draggable', 'true');
+  btnNode.addEventListener('dragstart', function (ev) {
+    if (!ev.dataTransfer) return;
+    try {
+      ev.dataTransfer.setData('application/x-wxb-block', String(type));
+      ev.dataTransfer.effectAllowed = 'copy';
+    } catch (e) { /* older datalist semantics: the click path still works */ }
   });
 }
 
@@ -89,17 +104,22 @@ export function insertBlocks(blocksArr, label, at) {
     pos = (S.selectedIdx != null && S.selectedIdx >= 0 && S.selectedIdx < pg.blocks.length)
       ? S.selectedIdx + 1 : pg.blocks.length;
   }
-  for (var i = 0; i < made.length; i++) {
-    /* every inserted copy is a NEW block: fresh id, guaranteed props view */
-    var node = made[i];
-    if (node && typeof node === 'object') {
-      node.id = newBlockId();
-      if (!node.props || typeof node.props !== 'object') node.props = {};
+  var lastId = null;
+  var ok = commit(label || 'insert', function () {
+    for (var i = 0; i < made.length; i++) {
+      /* every inserted copy is a NEW block: fresh id, guaranteed props view */
+      var node = made[i];
+      if (node && typeof node === 'object') {
+        node.id = newBlockId();
+        if (!node.props || typeof node.props !== 'object') node.props = {};
+        lastId = node.id;
+      }
+      pg.blocks.splice(pos + i, 0, node);
     }
-    pg.blocks.splice(pos + i, 0, node);
-  }
-  S.selectedIdx = pos + made.length - 1;
-  S.dirty = true; markDirty();
+    S.selectedIdx = pos + made.length - 1;
+  }, { patch: 'main' });
+  if (!ok) return 0;
+  S.selectedId = lastId;
   renderCards();
   var where = (pos === 0) ? 'at the top of page "' + S.currentKey + '"'
     : 'after "' + blockName(pg.blocks[pos - 1]) + '" on page "' + S.currentKey + '"';
@@ -111,9 +131,13 @@ export function appendBlock(type) {
   var pg = currentPage();
   if (!pg) return;
   syncFields();
-  pg.blocks.push(makeDefaultBlock(type));
-  S.selectedIdx = pg.blocks.length - 1;
-  S.dirty = true; markDirty();
+  var node = makeDefaultBlock(type);
+  var ok = commit('insert:' + type, function () {
+    pg.blocks.push(node);
+    S.selectedIdx = pg.blocks.length - 1;
+  }, { patch: 'main' });
+  if (!ok) return;
+  S.selectedId = (node && typeof node.id === 'string') ? node.id : null;
   renderCards();
   setStatus('Added', type + ' block at the end of page "' + S.currentKey + '"');
 }
@@ -176,6 +200,7 @@ export function renderPresets() {
     row.appendChild(mkEl('span', 'preset-meta', p.blurb));
     row.appendChild(mkEl('span', 'preset-blocks', p.blocks.length + ' blocks'));
     bindPresetClick(row);
+    bindPresetDrag(row, i);
     SEC_BODY.appendChild(row);
   }
 }
@@ -188,5 +213,16 @@ export function bindPresetClick(rowNode) {
     fillPresetAssets(made);
     var n = insertBlocks(made, 'Section added', null);
     if (n === 0) setStatus('Add section refused', 'no page selected');
+  });
+}
+
+export function bindPresetDrag(rowNode, i) {
+  setAttr(rowNode, 'draggable', 'true');
+  rowNode.addEventListener('dragstart', function (ev) {
+    if (!ev.dataTransfer) return;
+    try {
+      ev.dataTransfer.setData('application/x-wxb-preset', String(i));
+      ev.dataTransfer.effectAllowed = 'copy';
+    } catch (e) { /* the click path still inserts the section */ }
   });
 }

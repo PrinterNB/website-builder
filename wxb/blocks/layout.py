@@ -3,7 +3,7 @@
 from html import escape as html_escape
 
 from .. import text as T
-from ..registry import register, BlockSpec
+from ..registry import register, BlockSpec, FieldSpec
 from ..render.blocks import props_of
 from ..render.css import css_color, hex_ok, rgba_of, strip_tint, theme_colors
 
@@ -26,8 +26,11 @@ def r_strip(node, ctx):
     align = p.get("align") or "center"
     if align not in ("left", "center", "right"):
         align = "center"
-    return ('<div class="strip strip-%s align-%s" style="background:%s">%s</div>'
-            % (height, align, html_escape(color, quote=True), _md(esc(p.get("text", "")), ctx.model, ctx.base)))
+    from ..render.blocks import style_override_classes
+    extra = style_override_classes(node)
+    cls = "strip strip-%s align-%s%s" % (height, align, (" " + extra) if extra else "")
+    return ('<div class="%s" style="background:%s">%s</div>'
+            % (cls, html_escape(color, quote=True), _md(esc(p.get("text", "")), ctx.model, ctx.base)))
 
 
 def r_box(node, ctx):
@@ -54,9 +57,28 @@ def r_box(node, ctx):
     return "".join(out)
 
 
+_ALIGN = (("left", "Left"), ("center", "Centre"), ("right", "Right"))
+
 register(BlockSpec(type="divider", label="Divider", icon="divider", group="Decorative", order=10,
                    blurb="A horizontal rule", render=r_divider, tags=("bleed",)))
 register(BlockSpec(type="strip", label="Strip", icon="strip", group="Strip", order=10,
-                   blurb="Full-bleed colored band", render=r_strip, tags=("bleed",)))
+                   blurb="Full-bleed colored band", render=r_strip, tags=("bleed",),
+                   fields=(
+                       FieldSpec("text", "richtext", "Text", default="New strip — click here",
+                                 inline=True, md=True),
+                       FieldSpec("bg", "color", "Background", default=None, group="Style",
+                                 help="Hex colour; empty = a tint of the accent"),
+                       FieldSpec("align", "enum", "Alignment", default="center", group="Style",
+                                 options=_ALIGN, responsive=True),
+                       FieldSpec("height", "enum", "Height", default="medium", group="Style",
+                                 options=(("low", "Low"), ("medium", "Medium"), ("tall", "Tall"))),
+                   )))
 register(BlockSpec(type="box", label="Box", icon="box", group="Decorative", order=30,
-                   blurb="A padded callout panel", render=r_box))
+                   blurb="A padded callout panel", render=r_box,
+                   fields=(
+                       FieldSpec("title", "text", "Title", default="Note", md=True),
+                       FieldSpec("lines", "strings", "Lines", default=["First line", "Second line"]),
+                       FieldSpec("variant", "enum", "Style", default="outline", group="Style",
+                                 options=(("outline", "Outline"), ("filled", "Filled"),
+                                          ("soft", "Soft tint"))),
+                   )))

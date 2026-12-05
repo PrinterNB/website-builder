@@ -3,7 +3,7 @@
 from html import escape as html_escape
 
 from .. import text as T
-from ..registry import register, BlockSpec
+from ..registry import register, BlockSpec, FieldSpec
 from ..render.blocks import props_of
 
 _md, esc = T._md, T.esc
@@ -53,6 +53,20 @@ def r_social_links(node, ctx):
 
 
 register(BlockSpec(type="contact_card", label="Contact card", icon="contact_card", group="Contact & Forms", order=10,
-                   blurb="Labelled contact lines, optionally linked", render=r_contact_card))
+                   blurb="Labelled contact lines, optionally linked", render=r_contact_card,
+                   fields=(
+                       FieldSpec("lines", "objects", "Lines",
+                                 default=[{"label": "Email", "value": "me@example.com", "url": ""}],
+                                 fields=(FieldSpec("label", "text", "Label"),
+                                         FieldSpec("value", "text", "Value"),
+                                         FieldSpec("url", "url", "Link (optional)"))),
+                   )))
 register(BlockSpec(type="social_links", label="Social links", icon="social_links", group="Social", order=10,
-                   blurb="A row of social/profile links", render=r_social_links))
+                   blurb="A row of social/profile links", render=r_social_links,
+                   fields=(
+                       FieldSpec("items", "objects", "Links",
+                                 default=[{"network": "Mastodon", "url": "https://", "label": "Mastodon"}],
+                                 fields=(FieldSpec("network", "text", "Network"),
+                                         FieldSpec("url", "url", "URL", required=True),
+                                         FieldSpec("label", "text", "Label (optional)"))),
+                   )))

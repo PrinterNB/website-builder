@@ -21,15 +21,21 @@ import socketserver
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import const, migrate, paths, store, text, upload
+from .. import const, migrate, paths, security, store, text, upload
 from ..export import do_export, make_zip
 from ..registry import validate
 from ..registry.schema import schema_json
 from ..render.blocks import render_node
 from ..render.ctx import RenderCtx
 from ..render.css import gen_css
-from ..render.page import render_page
+from ..render.page import render_page, render_main_payload
 from . import static
+
+# The preview iframe sandbox. allow-same-origin is deliberately NOT granted
+# (Phase 2 hardening): custom_html scripts cannot reach the editor API from
+# inside the frame. The editor iframe attribute in ui/index.html must match --
+# the effective sandbox is the intersection of both.
+PREVIEW_SANDBOX = "sandbox allow-forms allow-popups allow-scripts allow-modals"
 
 PLACEHOLDER_UI = ("<!doctype html><meta charset=\"utf-8\"><title>Editor UI</title>"
                   "<p>editor UI loading — see ui/ (index.html and its js/ styles/ go here)</p>")
@@ -98,7 +104,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/":
             page = paths.UI_DIR / "index.html"
             if page.is_file():
-                self._send(200, "text/html; charset=utf-8", page.read_bytes())
+                self._send(200, "text/html; charset=utf-8",
+                           security.inject_csrf_meta(page.read_bytes()))
             else:
                 self._send(200, "text/html; charset=utf-8", PLACEHOLDER_UI)
             return
@@ -123,6 +130,17 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/schema":
             self._send(200, "application/json", schema_json().encode("utf-8"))
             return
+        if p == "/api/history":
+            self._json({"ok": True, "rev": store.read_rev(), "entries": store.history()})
+            return
+        if p.startswith("/api/history/"):
+            tail = p[len("/api/history/"):]
+            model = store.history_model(tail)
+            if model is None:
+                self._not_found(p)
+                return
+            self._json({"ok": True, "rev": tail, "model": model})
+            return
         if p.startswith("/preview/"):
             self.route_preview(p[len("/preview/"):], q)
             return
@@ -142,7 +160,19 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._not_found(p)
 
+    def _request_allowed(self):
+        """Origin gate + CSRF gate for every mutating request."""
+        if not security.origin_ok(self.headers.get("Origin")):
+            self._send(403, "text/plain; charset=utf-8", "forbidden Origin")
+            return False
+        if not security.csrf_ok(self.headers):
+            self._send(403, "text/plain; charset=utf-8", "missing or bad X-WXB-Token")
+            return False
+        return True
+
     def route_post(self):
+        if not self._request_allowed():
+            return
         p = urllib.parse.urlparse(self.path).path
         if p == "/api/project":
             body = self._read_body()
@@ -151,13 +181,21 @@ class Handler(BaseHTTPRequestHandler):
             except (UnicodeError, ValueError) as e:
                 self._json({"ok": False, "errors": ["invalid JSON: %s" % e]}, 400)
                 return
+            expect_rev = None
+            if isinstance(model, dict) and "__rev" in model:
+                expect_rev = model.pop("__rev")  # CAS token; absent = force save
             model = migrate.migrate_model(model)
             errors = validate.validate_model(model)
             if errors:
                 self._json({"ok": False, "errors": errors}, 400)
                 return
-            store.save_model(model)
-            self._json({"ok": True})
+            try:
+                rev = store.save_model(model, expect_rev=expect_rev)
+            except store.Conflict as c:
+                self._json({"ok": False, "conflict": True, "rev": c.current,
+                            "model": c.model}, 409)
+                return
+            self._json({"ok": True, "rev": rev})
             return
         if p == "/api/render-blocks":
             body = self._read_body()
@@ -174,7 +212,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "too many blocks (max 500)"}, 400)
                 return
             model = store.load_model()
-            ctx = RenderCtx(model if isinstance(model, dict) else {}, "/preview/")
+            # edit=True: patch-block replaces [data-wb] outerHTML wholesale, so
+            # the response must carry the same wrappers the live page has
+            ctx = RenderCtx(model if isinstance(model, dict) else {}, "/preview/", True)
             try:
                 html = [render_node(b, ctx) for b in blocks]
             except Exception as e:
@@ -189,6 +229,40 @@ class Handler(BaseHTTPRequestHandler):
             result = upload.handle_upload(name, data)
             self._json(result, 200 if result.get("ok") else 400)
             return
+        if p == "/api/render-page":
+            body = self._read_body()
+            try:
+                req = json.loads(body.decode("utf-8"))
+            except (UnicodeError, ValueError) as e:
+                self._json({"ok": False, "error": "invalid JSON: %s" % e}, 400)
+                return
+            key = req.get("key") if isinstance(req, dict) else None
+            model = store.load_model()
+            if not isinstance(model, dict) or not isinstance(key, str) or key not in text.page_keys(model):
+                self._json({"ok": False, "error": "unknown page"}, 404)
+                return
+            payload = render_main_payload(model, key)
+            self._json({"ok": True, "html": payload["html"], "css": payload["css"],
+                        "header": payload["header"], "footer": payload["footer"]})
+            return
+        if p == "/api/restore":
+            body = self._read_body()
+            try:
+                req = json.loads(body.decode("utf-8"))
+            except (UnicodeError, ValueError):
+                req = {}
+            rev = req.get("rev") if isinstance(req, dict) else None
+            model = store.history_model(rev)
+            if not isinstance(model, dict):
+                self._json({"ok": False, "error": "no such revision"}, 404)
+                return
+            errors = validate.validate_model(model)
+            if errors:
+                self._json({"ok": False, "errors": errors}, 400)
+                return
+            new_rev = store.save_model(model)
+            self._json({"ok": True, "rev": new_rev})
+            return
         if p == "/api/export":
             model = store.load_model()
             if not isinstance(model, dict):
@@ -199,6 +273,16 @@ class Handler(BaseHTTPRequestHandler):
         self._not_found(p)
 
     def route_preview(self, tail, q):
+        if tail in ("editor.css", "editor-runtime.js"):
+            # map onto ui/runtime/ -- files that run INSIDE the user's page
+            name = "runtime.css" if tail == "editor.css" else "runtime.js"
+            f = paths.UI_DIR / "runtime" / name
+            if f.is_file():
+                self._send(200, static.guess_type(name), f.read_bytes(),
+                           {"Cache-Control": "no-cache"})
+            else:
+                self._not_found(tail)
+            return
         if tail == "style.css":
             model = store.load_model()
             if not isinstance(model, dict):
@@ -228,10 +312,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._not_found(tail)
                 return
             base = "" if (q.get("base") or [""])[0] == "export" else "/preview/"
-            doc = render_page(model, key, base)
+            # base=export FORCES edit off even if ?edit is present: that is what
+            # makes preview/export parity structurally guaranteed, not hopeful
+            edit = ("edit" in q) and base != ""
+            doc = render_page(model, key, base, edit)
             self._send(200, "text/html; charset=utf-8", doc,
-                       {"Content-Security-Policy":
-                        "sandbox allow-forms allow-popups allow-scripts allow-same-origin"})
+                       {"Content-Security-Policy": PREVIEW_SANDBOX})
             return
         self._not_found(tail)
 

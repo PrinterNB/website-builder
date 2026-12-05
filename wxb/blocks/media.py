@@ -5,7 +5,7 @@ from html import escape as html_escape
 
 from .. import const
 from .. import text as T
-from ..registry import register, BlockSpec
+from ..registry import register, BlockSpec, FieldSpec
 from ..render.blocks import props_of, anchor_ok
 
 _md, esc = T._md, T.esc
@@ -150,11 +150,51 @@ def r_video(node, ctx):
             % (html_escape(href, quote=True), esc(title or href)))
 
 
+_WIDTH_IMAGE = (("small", "small"), ("medium", "medium"), ("wide", "wide"), ("full", "full"))
+_WIDTH_BTN = (("small", "small"), ("medium", "medium"), ("wide", "wide"))
+_ALIGN = (("left", "Left"), ("center", "Centre"), ("right", "Right"))
+
 register(BlockSpec(type="image", label="Image", icon="image", group="Image", order=10,
-                   blurb="A picture with optional caption", render=r_image))
+                   blurb="A picture with optional caption", render=r_image,
+                   fields=(
+                       FieldSpec("asset", "asset", "Image", options_from="assets",
+                                 required=True, group="Content"),
+                       FieldSpec("alt", "text", "Alt text", default="",
+                                 help="Described by screen readers; describe the image"),
+                       FieldSpec("caption", "textarea", "Caption", default="", md=True),
+                       FieldSpec("width", "enum", "Width", default="medium", group="Style",
+                                 options=_WIDTH_IMAGE),
+                       FieldSpec("align", "enum", "Alignment", default="center", group="Style",
+                                 options=_ALIGN),
+                   )))
 register(BlockSpec(type="image_button", label="Photo button", icon="image_button", group="Button", order=20,
-                   blurb="A clickable image linking to a page or URL", render=r_image_button))
+                   blurb="A clickable image linking to a page or URL", render=r_image_button,
+                   fields=(
+                       FieldSpec("asset", "asset", "Image", options_from="assets",
+                                 required=True, group="Content"),
+                       FieldSpec("label", "text", "Label", default="Open",
+                                 help="Screen-reader text for the link"),
+                       FieldSpec("alt", "text", "Alt text", default=""),
+                       FieldSpec("link", "link", "Link target", options_from="pages",
+                                 required=True),
+                       FieldSpec("width", "enum", "Width", default="medium", group="Style",
+                                 options=_WIDTH_BTN),
+                       FieldSpec("shape", "enum", "Shape", default="square", group="Style",
+                                 options=(("square", "Square"), ("rounded", "Rounded"))),
+                   )))
 register(BlockSpec(type="gallery", label="Gallery", icon="gallery", group="Gallery", order=10,
-                   blurb="A grid of images from the media library", render=r_gallery))
+                   blurb="A grid of images from the media library", render=r_gallery,
+                   fields=(
+                       FieldSpec("assets", "asset_list", "Images", options_from="assets",
+                                 required=True, max_items=12),
+                       FieldSpec("columns", "enum", "Columns", default=3,
+                                 options=((2, "2"), (3, "3"), (4, "4"))),
+                       FieldSpec("caption", "textarea", "Caption", default="", md=True),
+                   )))
 register(BlockSpec(type="video", label="Video", icon="video", group="Video & Music", order=10,
-                   blurb="YouTube/Vimeo embed, or a link card for anything else", render=r_video))
+                   blurb="YouTube/Vimeo embed, or a link card for anything else", render=r_video,
+                   fields=(
+                       FieldSpec("url", "url", "Video link", required=True,
+                                 help="YouTube or Vimeo link embeds; anything else becomes a link card"),
+                       FieldSpec("title", "text", "Title", default="Video"),
+                   )))

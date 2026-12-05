@@ -1,5 +1,5 @@
-import { setStatus } from './dom.js';
-import { refreshPreview } from './preview.js';
+import { setStatus, deepCopy } from './dom.js';
+import { postJson } from './api.js';
 
 /* ---------- 2. model + autosave ---------- */
 
@@ -10,6 +10,9 @@ export const S = {
   panelFields: [], PANEL_CFGS: [], uploadedNames: {}, pendingNotes: {},
   currentDevice: 'desktop',
   schema: null,   // GET /api/schema payload; null until loaded (fallbacks apply)
+  rev: 0,         // server CAS token from GET /api/history; sent as __rev on save
+  selectedId: null,  // the selected block's v2 id (canvas + cards agree on this)
+  onConflict: null,  // set by chrome.js: (model, rev) => show the modal
 };
 
 /* Fresh block id, same shape the server mints ("b_" + 6 hex). */
@@ -82,40 +85,48 @@ export function syncFields() {
   }
 }
 
-export async function performSave() {
+/* One immediate save. The canvas patches the frame in place, so a successful
+   save no longer reloads the iframe -- saveV still moves, which is what the
+   NEXT full load (page switch, reset) uses as its cache buster. */
+export async function saveNow() {
   S.saveTimer = null;
-  if (!S.dirty || !S.model) return;
+  if (!S.dirty || !S.model) return false;
   syncFields();
   setStatus('Saving', 'posting changed model to POST /api/project');
+  var body = deepCopy(S.model) || {};
+  body.__rev = S.rev;
   try {
-    var r = await fetch('/api/project', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(S.model)
-    });
+    var r = await postJson('/api/project', body);
+    var j = r.body;
     if (r.status === 200) {
-      var ct = (r.headers.get('content-type') || '').toLowerCase();
-      if (ct.indexOf('application/json') === -1) throw new Error('save answered non-JSON: ' + ct);
-      var j = await r.json();
       if (!j || j.ok !== true) throw new Error('save answered ok !== true');
       S.dirty = false;
       S.saveV += 1;
-      setStatus('Autosaved', 'preview refreshed to v' + S.saveV);
-      refreshPreview();
+      if (j && typeof j.rev === 'number') S.rev = j.rev;
+      setStatus('Autosaved', 'saved — rev ' + S.rev);
+      return true;
+    } else if (r.status === 409 && j && j.conflict) {
+      if (typeof j.rev === 'number') S.rev = j.rev;
+      if (S.onConflict) S.onConflict(j.model, S.rev);
+      else setStatus('Save conflict', 'another tab saved first (rev ' + S.rev + ') — reload the page');
+      return false;
     } else if (r.status === 400) {
-      var bad = null;
-      try {
-        var ct4 = (r.headers.get('content-type') || '').toLowerCase();
-        if (ct4.indexOf('application/json') !== -1) bad = await r.json();
-      } catch (e2) {}
-      var errs = (bad && Array.isArray(bad.errors)) ? bad.errors.map(String) : ['server rejected the model'];
+      var errs = (j && Array.isArray(j.errors)) ? j.errors.map(String) : ['server rejected the model'];
       setStatus('Save rejected — errors below; edit something to retry', errs.join('  ·  '));
+      return false;
     } else {
       setStatus('Save error', 'HTTP ' + r.status + ' on POST /api/project');
+      return false;
     }
   } catch (err) {
     setStatus('Save error', String(err) + ' — will retry on next edit');
+    return false;
   }
+}
+
+export async function performSave() {
+  S.saveTimer = null;
+  await saveNow();
 }
 
 export function blankPage(key, title) {

@@ -3,7 +3,7 @@
 from html import escape as html_escape
 
 from .. import text as T
-from ..registry import register, BlockSpec
+from ..registry import register, BlockSpec, FieldSpec
 from ..render.blocks import props_of, button_html
 
 
@@ -22,6 +22,17 @@ def r_anchor(node, ctx):
 
 
 register(BlockSpec(type="button", label="Button", icon="button", group="Button", order=10,
-                   blurb="A link styled as a button", render=r_button_block))
+                   blurb="A link styled as a button", render=r_button_block,
+                   fields=(
+                       FieldSpec("label", "text", "Label", default="Open", required=True),
+                       FieldSpec("link", "link", "Link target", options_from="pages",
+                                 required=True),
+                       FieldSpec("style", "enum", "Style", default="pill", group="Style",
+                                 options=(("pill", "Pill"), ("box", "Box"))),
+                   )))
 register(BlockSpec(type="anchor", label="Anchor", icon="anchor", group="Interactive", order=20,
-                   blurb="An in-page jump target", render=r_anchor))
+                   blurb="An in-page jump target", render=r_anchor,
+                   fields=(
+                       FieldSpec("name", "slug", "Anchor name", required=True,
+                                 help="Buttons and links can jump here"),
+                   )))

@@ -12,6 +12,7 @@ never read or written by a test run.
 import copy
 import http.client
 import json
+import re
 import os
 import shutil
 import tempfile
@@ -27,6 +28,7 @@ from wxb.render.blocks import render_block
 from wxb.render.css import gen_css
 from wxb.render.page import render_page
 from wxb.seed import build_demo_model, ensure_seed, make_png
+from wxb import store
 from wxb.store import invalidate_cache, load_model, save_model
 from wxb.text import safe_url
 from wxb.migrate import migrate_model, new_id
@@ -155,18 +157,51 @@ class ServerCase(Sandbox):
         cls.srv.server_close()
         cls.thread.join(timeout=5)
 
-    def request(self, method, path, body=None, headers=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+    _csrf_token = None
+
+    @classmethod
+    def csrf_token(cls):
+        """The per-process token, scraped from the served editor page --
+        exactly how the real client obtains it."""
+        if cls._csrf_token is None:
+            status, data, _ = cls._raw(cls, "GET", "/", None, None)
+            m = re.search(rb'name="wxb-csrf" content="([0-9a-f]+)"', data)
+            cls._csrf_token = m.group(1).decode("ascii") if m else ""
+        return cls._csrf_token
+
+    @staticmethod
+    def _raw(cls, method, path, body, headers):
+        conn = http.client.HTTPConnection("127.0.0.1", cls.port, timeout=10)
         try:
             conn.request(method, path, body=body, headers=headers or {})
             r = conn.getresponse()
             data = r.read()
-            return r.status, data
+            hdrs = {k.lower(): v for k, v in r.getheaders()}
+            return r.status, data, hdrs
         finally:
             conn.close()
+
+    def request(self, method, path, body=None, headers=None):
+        """POSTs automatically carry the CSRF token (like the real client)."""
+        headers = dict(headers or {})
+        if method == "POST":
+            lower = {k.lower() for k in headers}
+            if "x-wxb-token" not in lower:
+                headers["X-WXB-Token"] = self.csrf_token()
+        status, data, _ = self._raw(self, method, path, body, headers)
+        return status, data
+
+    def get_full(self, path, headers=None):
+        """(status, body, headers) -- for CSP/header assertions."""
+        return self._raw(self, "GET", path, None, headers)
 
     def get(self, path, headers=None):
         return self.request("GET", path, headers=headers)
 
     def post(self, path, body=b"", headers=None):
         return self.request("POST", path, body=body, headers=headers)
+
+    def post_no_csrf(self, path, body=b"", headers=None):
+        """For the negative security tests: a mutating request WITHOUT token."""
+        status, data, _ = self._raw(self, "POST", path, body, dict(headers or {}))
+        return status, data

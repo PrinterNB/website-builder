@@ -35,5 +35,5 @@ def handle_upload(name, data):
         if not isinstance(assets, dict):
             return {"ok": False, "error": "assets must be an object"}
         assets[name] = {"uploaded": store.iso_now(), "bytes": len(data)}
-        store.save_model(model)
-    return {"ok": True, "asset": name}
+        rev = store.save_model(model)
+    return {"ok": True, "asset": name, "rev": rev}

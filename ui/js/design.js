@@ -2,6 +2,7 @@ import { mkEl, setAttr, setAttrGet, val, setStatus, isHexColor, DESIGN_BODY } fr
 import { S, markDirty, syncFields } from './state.js';
 import { makeSelect, watch } from './fields.js';
 import { renderSidebar } from './sidebar.js';
+import { scheduleThemePatch } from '../canvas/controller.js';
 
 /* ---------- 6. site design: theme knobs + named presets ---------- */
 
@@ -22,6 +23,7 @@ export function bindSwatchClick(swNode) {
     S.model.theme.accent = swNode.getAttribute('data-color');
     S.dirty = true;
     markDirty();
+    scheduleThemePatch();
     renderSidebar();
   });
 }
@@ -60,6 +62,7 @@ export function renderSettings() {
       return;
     }
     S.model.theme.accent = v;
+    scheduleThemePatch();
   };
   S.panelFields.push(cAccent);
   watch(hexIn, cAccent);
@@ -72,7 +75,7 @@ export function renderSettings() {
   bgIn.value = String(S.model.theme.background);
   var bgCommit = function () {
     var v = val(bgIn).trim();
-    if (isHexColor(v)) S.model.theme.background = v;
+    if (isHexColor(v)) { S.model.theme.background = v; scheduleThemePatch(); }
   };
   S.panelFields.push(bgCommit);
   watch(bgIn, bgCommit);
@@ -85,7 +88,7 @@ export function renderSettings() {
   txIn.value = String(S.model.theme.text);
   var txCommit = function () {
     var v = val(txIn).trim();
-    if (isHexColor(v)) S.model.theme.text = v;
+    if (isHexColor(v)) { S.model.theme.text = v; scheduleThemePatch(); }
   };
   S.panelFields.push(txCommit);
   watch(txIn, txCommit);
@@ -94,7 +97,7 @@ export function renderSettings() {
   var fLab = mkEl('span', 'field-label');
   fLab.textContent = 'font:';
   var fSel = makeSelect('', [['sans', 'sans'], ['serif', 'serif'], ['mono', 'mono']]);
-  var fCommit = function () { S.model.theme.font = val(fSel); };
+  var fCommit = function () { S.model.theme.font = val(fSel); scheduleThemePatch(); };
   S.panelFields.push(fCommit);
   watch(fSel, fCommit);
   theme.appendChild(fLab); theme.appendChild(fSel);
@@ -108,7 +111,10 @@ export function renderSettings() {
   setAttr(wRange, 'value', String(Math.max(480, Math.min(1100, Number(S.model.theme.content_width) || 760))));
   var wCommit = function () {
     var n = Number(wRange.value);
-    if (isFinite(n)) S.model.theme.content_width = Math.max(480, Math.min(1100, Math.round(n)));
+    if (isFinite(n)) {
+      S.model.theme.content_width = Math.max(480, Math.min(1100, Math.round(n)));
+      scheduleThemePatch();
+    }
   };
   S.panelFields.push(wCommit);
   watch(wRange, wCommit);
@@ -145,6 +151,7 @@ export function bindThemePreset(pbtn) {
     S.model.theme.font = bundle.font;
     S.model.theme.content_width = bundle.content_width;
     S.dirty = true; markDirty();
+    scheduleThemePatch();
     renderSidebar();
     setStatus('Theme applied', THEME_PRESETS[i][0] + ' — accent · background · text · font · width');
   });

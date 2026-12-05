@@ -19,6 +19,19 @@ export const EXPORT_PANEL = document.querySelector('#b-export');
 export const CANVAS_BAR = document.querySelector('#canvas-bar');
 export const DEVICE_READ = document.querySelector('#device-read');
 
+/* Phase 2 shell chrome: top bar, icon rail, panel host, toolbar layer. */
+export const STAGE = document.querySelector('#stage');
+export const STAGE_LAYER = document.querySelector('#toolbar-layer');
+export const PANEL = document.querySelector('#panel');
+export const PANEL_TITLE = document.querySelector('#panel-title');
+export const PANEL_CLOSE = document.querySelector('#panel-close');
+export const RAIL = document.querySelector('#rail');
+export const TB_SITE = document.querySelector('#tb-site-name');
+export const TB_UNDO = document.querySelector('#tb-undo');
+export const TB_REDO = document.querySelector('#tb-redo');
+export const TB_PREVIEW = document.querySelector('#tb-preview');
+export const TB_EXPORT = document.querySelector('#tb-export');
+
 export var uidSeq = 0;
 export function nextId(base) { uidSeq += 1; return base + '-u' + uidSeq; }
 

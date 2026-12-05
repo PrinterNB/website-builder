@@ -1,3 +1,6 @@
+/* Base reset. The editor shell layout lives in chrome.css; the site theme
+   (--accent/--bg/--text on the GENERATED stylesheet) never touches these. */
+
 * { box-sizing: border-box; }
 
 html, body { height: 100%; }
@@ -8,95 +11,3 @@ body {
   font: 13px var(--ui);
   overflow: hidden;
 }
-
-/* ============ stage: sidebar | handle | preview ============ */
-
-.stage {
-  height: 100vh;
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 0;
-}
-
-.sidebar {
-  flex: none;
-  width: 360px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--bg);
-  border-right: 1px solid var(--line);
-  transition: width 300ms cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-.sidebar[data-open="0"] { width: 0; }
-.sidebar[data-open="0"] .side-body { opacity: 0; }
-
-.side-head {
-  flex: none;
-  padding: 12px 16px;
-  display: flex;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 4px;
-  background: #1a1e22;
-  border-bottom: 1px solid var(--line);
-}
-.app-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-.app-sub {
-  margin: 0;
-  font-size: 11px;
-  color: var(--dimmer);
-}
-.sidebar[data-open="0"] .side-head { opacity: 0; }
-
-.side-body {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 8px 16px 16px;
-  transition: opacity 160ms linear;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-}
-
-.edge {
-  flex: none;
-  width: 34px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  background: #191d21;
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-}
-.collapse-btn {
-  flex: none;
-  width: 26px;
-  height: 42px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--card);
-  color: var(--dim);
-  cursor: pointer;
-}
-.collapse-btn:hover { color: var(--ink); border-color: var(--accent); background: var(--card-hi); }
-.collapse-btn svg { width: 14px; height: 14px; }
-.edge-label {
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--dimmer);
-  writing-mode: vertical-rl;
-  margin: 8px 0 0 8px;
-}
-#edge-label { transition: opacity 200ms linear; }
-.sidebar[data-open="0"] ~ .edge #edge-label { opacity: 0; }
-.sidebar[data-open="0"] ~ .edge .collapse-btn svg { transform: rotate(180deg); }
-.sidebar[data-open="0"] ~ .edge .collapse-btn { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }

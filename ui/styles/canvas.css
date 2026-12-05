@@ -1,24 +1,5 @@
-/* ============ preview canvas ============ */
-
-.canvas {
-  flex: 1 1 1;
-  min-width: 240px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px 16px 16px;
-  background: var(--bg-deep);
-}
-
-.canvas-bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
-}
+/* Canvas furniture that is NOT the shell frame (chrome.css owns #stage,
+   #frame-wrap, #preview-frame, #toolbar-layer and .status-bar). */
 
 .device-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
 .device-btn {
@@ -33,57 +14,6 @@
 .device-btn:hover { color: var(--ink); border-color: var(--accent); background: var(--card-hi); }
 .device-btn[data-active="1"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
 
-.device-read {
-  margin: 0;
-  font: 11px var(--mono);
-  color: var(--dimmer);
-  border: 1px solid var(--line-soft);
-  border-radius: 8px;
-  padding: 3px 8px;
-  background: #1a1e22;
-}
-
-.frame-hint {
-  margin: 0;
-  font-size: 10.5px;
-  color: var(--dimmer);
-  max-width: 640px;
-  line-height: 1.45;
-}
-.frame-hint em { color: var(--warn); font-style: normal; }
-.frame-hint code { font: 10.5px var(--mono); color: var(--dim); }
-
-#frame-wrap {
-  flex: 1;
-  align-self: center;
-  display: flex;
-  justify-content: center;
-  align-items: stretch;
-  transition: width 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
-}
-#frame-wrap[data-device="desktop"] { width: 100%; }
-#frame-wrap[data-device="tablet"] { width: min(100%, 768px); }
-#frame-wrap[data-device="phone"] { width: min(100%, 390px); }
-
-#preview-frame {
-  width: 100%;
-  height: 100%;
-  min-height: 420px;
-  border: 1px solid #0c0f12;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: var(--sh-sheet);
-}
-.frame-wrap::before {
-  content: "";
-  position: absolute;
-  inset: -6px -6px;
-  border: 1px dashed var(--line-soft);
-  border-radius: 14px;
-  pointer-events: none;
-}
-#frame-wrap { position: relative; }
-
 .status-bar {
   position: absolute;
   left: 16px;
@@ -96,6 +26,7 @@
   background: rgba(20, 23, 26, 0.92);
   color: var(--dim);
   font-size: 11.5px;
+  z-index: 30;
 }
 .status-bar b { color: var(--ink); }
 .status-bar code { font: 11px var(--mono); color: var(--accent-ink); background: #171b1f; border-radius: 4px; padding: 1px 5px; }

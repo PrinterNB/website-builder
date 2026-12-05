@@ -22,6 +22,34 @@ def props_of(node):
     return p if isinstance(p, dict) else {}
 
 
+import re as _re
+
+_OVERRIDE_ID_RE = _re.compile(r"\A[A-Za-z0-9_-]+\Z")
+_OVERRIDE_ALIGNS = ("left", "center", "right")
+
+
+def style_override_classes(node):
+    """Generated class names for per-breakpoint style overrides (plan 7.4):
+    node.style = {"mobile": {"align": ...}, "tablet": {...}} becomes
+    wb-<id>__mobile-align-center etc. Values are whitelisted -- nothing from
+    the model reaches the CSS except through these fixed shapes."""
+    if not isinstance(node, dict):
+        return ""
+    style = node.get("style")
+    nid = node.get("id")
+    if not isinstance(style, dict) or not isinstance(nid, str) or not _OVERRIDE_ID_RE.match(nid):
+        return ""
+    out = []
+    for bp in ("tablet", "mobile"):
+        ov = style.get(bp)
+        if not isinstance(ov, dict):
+            continue
+        a = ov.get("align")
+        if a in _OVERRIDE_ALIGNS:
+            out.append("wb-%s__%s-align-%s" % (nid, bp, a))
+    return " ".join(out)
+
+
 def anchor_ok(value):
     """Optional "anchor" on a button: a page-key-shaped slug, else ignored."""
     from .. import const
@@ -63,9 +91,13 @@ def render_node(node, ctx):
     if fn is None:
         return chip("unknown block: %s" % t)
     try:
-        return fn(node, ctx)
+        inner = fn(node, ctx)
     except Exception:  # renderer invariant: visible placeholder, never a crash
         return chip("block failed: %s" % t)
+    if ctx.edit:
+        from . import overlay
+        inner = overlay.wrap(node, inner, ctx)
+    return inner
 
 
 def render_block(b, model, base):

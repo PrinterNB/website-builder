@@ -1,8 +1,21 @@
 import { mkEl, setAttr, setAttrGet, val, deepCopy, setStatus, slugProblem, MENU_BODY } from './dom.js';
 import { S, pageKeys, markDirty, syncFields, setToFields, isButtonShape } from './state.js';
 import { watch, ceDiv } from './fields.js';
+import { scheduleMainPatch } from '../canvas/controller.js';
 
 /* ---------- menu: site header/footer links + header/footer text ---------- */
+
+/* Header and footer text render INSIDE the page (the frame's <header> /
+   <footer>), so every menu commit that touches them owes the canvas a
+   wb:patch-main. Wrapping the commit fn here keeps it in one place. */
+export function trackMain(fn) {
+  if (typeof fn !== 'function') return fn;
+  return function () {
+    var r = fn();
+    scheduleMainPatch();
+    return r;
+  };
+}
 
 export function redrawPanel(cfg) {
   var c = cfg.container;
@@ -24,6 +37,7 @@ export function redrawPanel(cfg) {
         var src = (cfg.field === 'header') ? S.model.header : S.model.footer;
         cfg.pageObj[cfg.field] = deepCopy(src);
         S.dirty = true; markDirty();
+        scheduleMainPatch();
         redrawPanel(cfg);
       });
       head.appendChild(ebtn);
@@ -34,6 +48,7 @@ export function redrawPanel(cfg) {
         syncFields();
         cfg.pageObj[cfg.field] = null;
         S.dirty = true; markDirty();
+        scheduleMainPatch();
         redrawPanel(cfg);
       });
       head.appendChild(ubtn);
@@ -49,6 +64,7 @@ export function redrawPanel(cfg) {
       var firstKey = pageKeys().length ? pageKeys()[0] : (S.currentKey || 'home');
       o.buttons.push({ label: 'Open', to: firstKey });
       S.dirty = true; markDirty();
+      scheduleMainPatch();
       redrawPanel(cfg);
     });
     head.appendChild(abtn);
@@ -71,7 +87,7 @@ export function buildPanelBody(container, cfg, obj) {
     tLab.textContent = 'title:';
     var tF = ceDiv();
     tF.innerText = String(obj.title == null ? '' : obj.title);
-    var cT = function () { obj.title = val(tF); };
+    var cT = trackMain(function () { obj.title = val(tF); });
     cfg.rowCommits.push(cT);
     watch(tF, cT);
     container.appendChild(tLab); container.appendChild(tF);
@@ -80,7 +96,7 @@ export function buildPanelBody(container, cfg, obj) {
     sLab.textContent = 'subtitle:';
     var sF = ceDiv();
     sF.innerText = String(obj.subtitle == null ? '' : obj.subtitle);
-    var cS = function () { obj.subtitle = val(sF); };
+    var cS = trackMain(function () { obj.subtitle = val(sF); });
     cfg.rowCommits.push(cS);
     watch(sF, cS);
     container.appendChild(sLab); container.appendChild(sF);
@@ -91,10 +107,10 @@ export function buildPanelBody(container, cfg, obj) {
     setAttr(lIn, 'type', 'text');
     setAttr(lIn, 'list', 'asset-options');
     lIn.value = (obj.logo_asset == null) ? '' : String(obj.logo_asset);
-    var cL = function () {
+    var cL = trackMain(function () {
       var v = val(lIn).trim();
       obj.logo_asset = (v === '') ? null : v;
-    };
+    });
     cfg.rowCommits.push(cL);
     watch(lIn, cL);
     container.appendChild(lLab); container.appendChild(lIn);
@@ -103,7 +119,7 @@ export function buildPanelBody(container, cfg, obj) {
     xLab.textContent = 'footer text:';
     var xF = ceDiv();
     xF.innerText = String(obj.text == null ? '' : obj.text);
-    var cX = function () { obj.text = val(xF); };
+    var cX = trackMain(function () { obj.text = val(xF); });
     cfg.rowCommits.push(cX);
     watch(xF, cX);
     container.appendChild(xLab); container.appendChild(xF);
@@ -163,6 +179,7 @@ export function buildPanelBody(container, cfg, obj) {
         if (!isNaN(at) && at >= 0 && at < obj.buttons.length) {
           obj.buttons.splice(at, 1);
           S.dirty = true; markDirty();
+          scheduleMainPatch();
         }
         redrawRows();
       });
@@ -171,7 +188,7 @@ export function buildPanelBody(container, cfg, obj) {
       rw.appendChild(urlIn); rw.appendChild(nt); rw.appendChild(rm);
       rowsWrap.appendChild(rw);
 
-      var commit = function () { commitRowButton(rw, obj); };
+      var commit = trackMain(function () { commitRowButton(rw, obj); });
       cfg.rowCommits.push(commit);
       watch(lab, commit);
       watch(sel, commit);
@@ -235,6 +252,7 @@ export function redrawLinksPanel(cfg) {
     var firstKey = pageKeys().length ? pageKeys()[0] : (S.currentKey || 'home');
     o.buttons.push({ label: 'Link', to: firstKey });
     S.dirty = true; markDirty();
+    scheduleMainPatch();
     redrawLinksPanel(cfg);
   });
   head.appendChild(addBtn);
@@ -253,6 +271,7 @@ export function redrawLinksPanel(cfg) {
       }
       o.buttons = out;
       S.dirty = true; markDirty();
+      scheduleMainPatch();
       redrawLinksPanel(cfg);
       setStatus('Menu rebuilt', out.length + ' header links generated from the current page order');
     });
@@ -318,6 +337,7 @@ export function redrawLinksPanel(cfg) {
         if (!isNaN(at) && at >= 0 && obj.buttons.length) {
           obj.buttons.splice(at, 1);
           S.dirty = true; markDirty();
+          scheduleMainPatch();
         }
         redrawRows();
       });
@@ -326,7 +346,7 @@ export function redrawLinksPanel(cfg) {
       rw.appendChild(urlIn); rw.appendChild(nt); rw.appendChild(anIn); rw.appendChild(rm);
       rowsWrap.appendChild(rw);
 
-      var commit = function () { commitRowButton(rw, obj); };
+      var commit = trackMain(function () { commitRowButton(rw, obj); });
       cfg.rowCommits.push(commit);
       watch(lab, commit);
       watch(sel, commit);
@@ -334,7 +354,7 @@ export function redrawLinksPanel(cfg) {
       watch(urlIn, commit);
       watch(nt, commit);
 
-      var commitAnchor = function () {
+      var commitAnchor = trackMain(function () {
         if (!Array.isArray(obj.buttons)) return;
         var at = Number(setAttrGet(rw, 'data-rowidx'));
         if (isNaN(at) || at < 0 || at >= obj.buttons.length) return;
@@ -343,7 +363,7 @@ export function redrawLinksPanel(cfg) {
         var v = val(anIn).trim();
         if (v !== '' && !slugProblem(v)) { b.anchor = v; return; }
         if (v === '' && 'anchor' in b) delete b.anchor;
-      };
+      });
       cfg.rowCommits.push(commitAnchor);
       watch(anIn, commitAnchor);
     }
@@ -376,7 +396,7 @@ export function renderMenuPanels() {
   tLab.textContent = 'site title:';
   var tF = ceDiv();
   tF.innerText = String(S.model.header.title == null ? '' : S.model.header.title);
-  var cT = function () { S.model.header.title = val(tF); };
+  var cT = trackMain(function () { S.model.header.title = val(tF); });
   S.panelFields.push(cT);
   watch(tF, cT);
   hp.appendChild(tLab); hp.appendChild(tF);
@@ -385,7 +405,7 @@ export function renderMenuPanels() {
   sLab.textContent = 'subtitle:';
   var sF = ceDiv();
   sF.innerText = String(S.model.header.subtitle == null ? '' : S.model.header.subtitle);
-  var cS = function () { S.model.header.subtitle = val(sF); };
+  var cS = trackMain(function () { S.model.header.subtitle = val(sF); });
   S.panelFields.push(cS);
   watch(sF, cS);
   hp.appendChild(sLab); hp.appendChild(sF);
@@ -396,10 +416,10 @@ export function renderMenuPanels() {
   setAttr(lIn, 'type', 'text');
   setAttr(lIn, 'list', 'asset-options');
   lIn.value = (S.model.header.logo_asset == null) ? '' : String(S.model.header.logo_asset);
-  var cL = function () {
+  var cL = trackMain(function () {
     var v = val(lIn).trim();
     S.model.header.logo_asset = (v === '') ? null : v;
-  };
+  });
   S.panelFields.push(cL);
   watch(lIn, cL);
   hp.appendChild(lLab); hp.appendChild(lIn);
@@ -436,7 +456,7 @@ export function renderMenuPanels() {
   xLab.textContent = 'footer text:';
   var xF = ceDiv();
   xF.innerText = String(S.model.footer.text == null ? '' : S.model.footer.text);
-  var cX = function () { S.model.footer.text = val(xF); };
+  var cX = trackMain(function () { S.model.footer.text = val(xF); });
   S.panelFields.push(cX);
   watch(xF, cX);
   ftWrap.appendChild(xLab); ftWrap.appendChild(xF);

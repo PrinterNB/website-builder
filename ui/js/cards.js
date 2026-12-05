@@ -2,6 +2,8 @@ import { mkEl, setAttr, deepCopy, CARD_AREA } from './dom.js';
 import { iconNode, knownTypes } from './icons.js';
 import { newBlockId } from './state.js';
 import { S, currentPage, markDirty, syncFields } from './state.js';
+import { commit, paintCards, scheduleBlockPatch } from '../canvas/controller.js';
+import * as bridge from '../canvas/bridge.js';
 import {
   watch, makeTextField, makeTextarea, makeSelectField, makeTextFieldInput,
   makeBoolField, makeHexField, makeSlugField, makeUploadBox, makeRows,
@@ -188,25 +190,41 @@ export function buildCard(pg, block, idx) {
     root.appendChild(ta);
   }
 
+  /* Every field commit that actually changed this block's props earns the
+     canvas a patched copy within 120 ms. Compared before/after so a field that
+     refused the edit (bad hex, empty key) costs nothing. */
+  var bid = (typeof block.id === 'string') ? block.id : null;
+  if (bid) {
+    wrapPatches(card, bid);
+  }
+
   delBtn.addEventListener('click', function () {
     syncFields();
-    var arr = pg.blocks;
-    if (idx >= 0 && idx < arr.length) arr.splice(idx, 1);
-    if (S.selectedIdx === idx) S.selectedIdx = null;
-    S.dirty = true; markDirty();
+    if (!block.id) return;
+    commit('delete', function () {
+      var arr = pg.blocks;
+      var at = indexOfBlock(pg, block);
+      if (at >= 0) arr.splice(at, 1);
+      if (S.selectedIdx === at) S.selectedIdx = null;
+    }, { patch: 'main' });
+    S.selectedId = null;
     renderCards();
   });
   dupBtn.addEventListener('click', function () {
     syncFields();
-    var arr2 = pg.blocks;
-    if (idx >= 0 && idx < arr2.length) {
-      var dup = deepCopy(arr2[idx]);
-      if (dup && typeof dup === 'object') dup.id = newBlockId();
-      arr2.splice(idx + 1, 0, dup);
-      S.selectedIdx = idx + 1;
-      S.dirty = true; markDirty();
-      renderCards();
-    }
+    if (!block.id) return;
+    var dupId = newBlockId();
+    commit('duplicate', function () {
+      var arr2 = pg.blocks;
+      var at = indexOfBlock(pg, block);
+      if (at < 0) return;
+      var dup = deepCopy(arr2[at]);
+      if (dup && typeof dup === 'object') dup.id = dupId;
+      arr2.splice(at + 1, 0, dup);
+      S.selectedIdx = at + 1;
+    }, { patch: 'main' });
+    S.selectedId = dupId;
+    renderCards();
   });
   function addMoveHandler(btn, dir) {
     btn.addEventListener('click', function () { moveBlock(idx, idx + dir); });
@@ -216,13 +234,31 @@ export function buildCard(pg, block, idx) {
 
   root.addEventListener('click', function () {
     S.selectedIdx = idx;
-    for (var li = 0; li < S.liveCards.length; li++) {
-      var c2 = S.liveCards[li];
-      if (c2.idx === S.selectedIdx) c2.root.classList.add('selected');
-      else c2.root.classList.remove('selected');
-    }
+    S.selectedId = (typeof block.id === 'string') ? block.id : null;
+    if (S.selectedId) bridge.post({ t: 'wb:select', ids: [S.selectedId] });
+    paintCards();
   });
   return card;
+}
+
+function indexOfBlock(pg, block) {
+  for (var i = 0; i < pg.blocks.length; i++) if (pg.blocks[i] === block) return i;
+  return -1;
+}
+
+/* Wrap this card's commit callbacks so a props change reaches the canvas. */
+function wrapPatches(card, id) {
+  function wrapOne(fn) {
+    if (typeof fn !== 'function') return fn;
+    var wrapped = function () {
+      var before = JSON.stringify(card.block.props);
+      fn();
+      if (JSON.stringify(card.block.props) !== before) scheduleBlockPatch(id);
+    };
+    return wrapped;
+  }
+  for (var i = 0; i < card.uiFields.length; i++) card.uiFields[i] = wrapOne(card.uiFields[i]);
+  for (var r = 0; r < card.rowCommits.length; r++) card.rowCommits[r] = wrapOne(card.rowCommits[r]);
 }
 
 export function renderCards() {
@@ -244,8 +280,8 @@ export function renderCards() {
   for (var li = 0; li < S.liveCards.length; li++) {
     var c = S.liveCards[li];
     c.note.textContent = S.pendingNotes[c.idx] || '';
-    if (S.selectedIdx === c.idx) c.root.classList.add('selected');
   }
+  paintCards();
 }
 
 export function findCardUI(node) {
@@ -257,16 +293,35 @@ export function findCardUI(node) {
   return null;
 }
 
+/* Signature kept for the sidebar arrows and the arrow-key handler: from/to are
+   positions in the CURRENT order. The controller does the splice so the move is
+   undoable and the canvas gets a patched page. */
 export function moveBlock(from, to) {
   var pg = currentPage();
   if (!pg) return;
   var arr = pg.blocks;
   if (from < 0 || to < 0 || from >= arr.length || to >= arr.length || from === to) return;
   syncFields();
-  var moved = arr.splice(from, 1)[0];
-  arr.splice(to, 0, moved);
-  S.selectedIdx = to;
-  S.dirty = true; markDirty();
+  var block = arr[from];
+  var id = (block && typeof block === 'object' && typeof block.id === 'string') ? block.id : null;
+  var target = (to > from) ? to - 1 : to;   // index among the blocks that survive the splice-out
+  if (id) {
+    commit('move', function () {
+      var a2 = pg.blocks;
+      var at = indexOfBlock(pg, block);
+      if (at < 0) return;
+      var moved = a2.splice(at, 1)[0];
+      a2.splice(target, 0, moved);
+      S.selectedIdx = target;
+    }, { patch: 'main' });
+    S.selectedId = id;
+    if (bridge.isReady()) bridge.post({ t: 'wb:select', ids: [id] });
+  } else {
+    var moved2 = arr.splice(from, 1)[0];
+    arr.splice(to, 0, moved2);
+    S.selectedIdx = to;
+    S.dirty = true; markDirty();
+  }
   renderCards();
 }
 

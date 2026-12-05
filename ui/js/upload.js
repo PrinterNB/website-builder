@@ -2,6 +2,7 @@ import { mkEl, setAttrGet } from './dom.js';
 import { S, markDirty, syncFields } from './state.js';
 import { renderCards } from './cards.js';
 import { refreshAssetOptions } from './pages.js';
+import { commit, scheduleBlockPatch } from '../canvas/controller.js';
 
 /* ---------- 10. upload ---------- */
 
@@ -35,22 +36,27 @@ export async function uploadFromFile(card) {
         : (card.block && typeof card.block === 'object' ? (card.block.props = {}) : null);
       if (card.uploadTarget === 'assets') {
         if (bprops) {
-          if (!Array.isArray(bprops.assets)) bprops.assets = [];
-          var haveIt = false;
-          for (var ai = 0; ai < bprops.assets.length; ai++) {
-            if (String(bprops.assets[ai]) === asset) haveIt = true;
-          }
-          if (!haveIt) bprops.assets.push(asset);
+          commit('upload', function () {
+            if (!Array.isArray(bprops.assets)) bprops.assets = [];
+            var haveIt = false;
+            for (var ai = 0; ai < bprops.assets.length; ai++) {
+              if (String(bprops.assets[ai]) === asset) haveIt = true;
+            }
+            if (!haveIt) bprops.assets.push(asset);
+          });
         }
       } else if (bprops) {
-        bprops.asset = asset;
+        commit('upload', function () { bprops.asset = asset; });
       }
+      /* the frame shows the new image within the same 120 ms window */
+      if (card.block && typeof card.block.id === 'string') scheduleBlockPatch(card.block.id);
       S.uploadedNames[asset] = true;
       S.uploadedNames[f.name] = true;
       S.dirty = true; markDirty();
       var idx = Number(setAttrGet(inp, 'data-idx'));
       S.pendingNotes[idx] = 'Uploaded → asset "' + asset + '" (now set on this card).';
       S.selectedIdx = card.idx;
+      if (card.block && typeof card.block.id === 'string') S.selectedId = card.block.id;
       refreshAssetOptions();
       renderCards();
     } else if (r.status === 400) {

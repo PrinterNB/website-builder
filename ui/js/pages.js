@@ -4,6 +4,7 @@ import { renderCards } from './cards.js';
 import { refreshPreview } from './preview.js';
 import { renderSidebar } from './sidebar.js';
 import { createPanel } from './menus.js';
+import { commit } from '../canvas/controller.js';
 
 /* ---------- 5. pages rail + page ops ---------- */
 
@@ -79,6 +80,7 @@ export function switchPage(key) {
   if (!S.model || indexOfPage(key) < 0) return;
   S.currentKey = key;
   S.selectedIdx = null;
+  S.selectedId = null;
   renderSidebar();
   renderCards();
   refreshPreview();
@@ -109,10 +111,12 @@ export function renderPageOps() {
     if (!prob && pageKeys().indexOf(k) >= 0) prob = 'key already used by another page';
     if (prob) { setStatus('Add page refused', prob + ' — fix the form and click again'); return; }
     syncFields();
-    S.model.pages.push(blankPage(k, t === '' ? k : t));
-    S.currentKey = k;
-    S.selectedIdx = null;
-    S.dirty = true; markDirty();
+    commit('page:add', function () {
+      S.model.pages.push(blankPage(k, t === '' ? k : t));
+      S.currentKey = k;
+      S.selectedIdx = null;
+      S.selectedId = null;
+    }, { patch: 'main' });
     renderSidebar(); renderCards(); refreshPreview();
     setStatus('Added page', k + ' (' + (t === '' ? k : t) + ') is now the current page');
   });
@@ -296,42 +300,46 @@ export function deletePage(oldKey) {
   var dropped = 0;
   var linkRe = new RegExp('\\[([^\\]]*)\\]\\(to:' + oldKey + '\\)', 'g');
 
-  function keepOnly(arr) {
-    if (!Array.isArray(arr)) return;
-    var kept = [];
-    for (var i = 0; i < arr.length; i++) {
-      var b = arr[i];
-      if (b && typeof b === 'object' && b.to === oldKey) { dropped += 1; continue; }
-      kept.push(b);
-    }
-    arr.length = kept.length;
-    for (var k = 0; k < kept.length; k++) arr[k] = kept[k];
-  }
-  keepOnly(S.model.header.buttons);
-  keepOnly(S.model.footer.buttons);
-  for (var i = 0; i < S.model.pages.length; i++) {
-    var p = S.model.pages[i];
-    if (p.header_override) keepOnly(p.header_override.buttons);
-    if (p.footer_override) keepOnly(p.footer_override.buttons);
-    if (!Array.isArray(p.blocks)) continue;
-    var keptBlocks = [];
-    for (var bi = 0; bi < p.blocks.length; bi++) {
-      var blk = p.blocks[bi];
-      var dpr = (blk && blk.props && typeof blk.props === 'object') ? blk.props : blk;
-      if (blk && typeof blk === 'object' && dpr && typeof dpr.to === 'string' && dpr.to === oldKey) { dropped += 1; continue; }
-      if (blk && blk.type === 'paragraph' && dpr && typeof dpr.text === 'string' && dpr.text.indexOf('(to:' + oldKey + ')') >= 0) {
-        dpr.text = dpr.text.replace(linkRe, '$1');
-        dropped += 1;
+  /* the whole sweep is one undoable step */
+  commit('page:delete', function () {
+    function keepOnly(arr) {
+      if (!Array.isArray(arr)) return;
+      var kept = [];
+      for (var i = 0; i < arr.length; i++) {
+        var b = arr[i];
+        if (b && typeof b === 'object' && b.to === oldKey) { dropped += 1; continue; }
+        kept.push(b);
       }
-      keptBlocks.push(blk);
+      arr.length = kept.length;
+      for (var k = 0; k < kept.length; k++) arr[k] = kept[k];
     }
-    p.blocks = keptBlocks;
-  }
+    keepOnly(S.model.header.buttons);
+    keepOnly(S.model.footer.buttons);
+    for (var i = 0; i < S.model.pages.length; i++) {
+      var p = S.model.pages[i];
+      if (p.header_override) keepOnly(p.header_override.buttons);
+      if (p.footer_override) keepOnly(p.footer_override.buttons);
+      if (!Array.isArray(p.blocks)) continue;
+      var keptBlocks = [];
+      for (var bi = 0; bi < p.blocks.length; bi++) {
+        var blk = p.blocks[bi];
+        var dpr = (blk && blk.props && typeof blk.props === 'object') ? blk.props : blk;
+        if (blk && typeof blk === 'object' && dpr && typeof dpr.to === 'string' && dpr.to === oldKey) { dropped += 1; continue; }
+        if (blk && blk.type === 'paragraph' && dpr && typeof dpr.text === 'string' && dpr.text.indexOf('(to:' + oldKey + ')') >= 0) {
+          dpr.text = dpr.text.replace(linkRe, '$1');
+          dropped += 1;
+        }
+        keptBlocks.push(blk);
+      }
+      p.blocks = keptBlocks;
+    }
 
-  S.model.pages.splice(idx, 1);
-  S.currentKey = S.model.pages[0].key;
-  S.selectedIdx = null;
-  S.dirty = true; markDirty();
+    S.model.pages.splice(idx, 1);
+    S.currentKey = S.model.pages[0].key;
+    S.selectedIdx = null;
+    S.selectedId = null;
+  }, { patch: 'main' });
+
   renderSidebar();
   renderCards();
   refreshPreview();

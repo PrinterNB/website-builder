@@ -22,6 +22,7 @@ def _field_dict(f):
 
 def build_schema():
     _ensure_loaded()
+    from ..templates import library
     types = []
     for t in sorted(REGISTRY):
         s = REGISTRY[t]
@@ -40,7 +41,10 @@ def build_schema():
             "tags": list(s.tags),
             "custom_inspector": s.custom_inspector,
         })
-    return {"model_version": MODEL_VERSION, "types": types}
+    return {"model_version": MODEL_VERSION, "types": types,
+            "presets": library.PRESETS,
+            "theme_presets": library.THEME_PRESETS,
+            "swatches": library.SWATCHES}
 
 
 def schema_json():

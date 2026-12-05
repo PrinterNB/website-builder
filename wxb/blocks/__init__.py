@@ -6,4 +6,4 @@ Each module calls register(BlockSpec(...)) with render= pointing at its
 the pre-split builder; fields=() everywhere -- FieldSpecs land in Phase 3.
 """
 
-from . import text, media, layout, action, connect, embed  # noqa: F401
+from . import text, media, layout, action, connect, embed, structure  # noqa: F401

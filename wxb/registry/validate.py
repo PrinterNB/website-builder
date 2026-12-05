@@ -7,8 +7,51 @@ when every type carries FieldSpecs.)"""
 
 from .. import const, text
 from ..render.css import hex_ok
+from ..render.ctx import MAX_DEPTH
 
 safe_url = text.safe_url
+
+# Structural placement (plan 7.3): None means "page root".
+_PARENT_RULES = {
+    "section": (None,),                       # page root only
+    "column": ("columns",),                   # inside a columns block only
+    "columns": (None, "section", "container", "column"),
+    "container": (None, "section", "container", "column"),
+}
+
+
+def _validate_children(node, t, where, asset_names, errors, parent_type, depth):
+    """Recursive validation for container blocks: child_kinds, placement and
+    the depth cap (a hand-corrupted file must not cause RecursionError)."""
+    kids = node.get("children")
+    if not isinstance(kids, list):
+        errors.append("%s.children must be a list" % where)
+        return
+    if depth > MAX_DEPTH:
+        errors.append("%s nests deeper than %d levels" % (where, MAX_DEPTH))
+        return
+    if t == "columns":
+        for ki, k in enumerate(kids):
+            if not isinstance(k, dict) or k.get("type") != "column":
+                errors.append('columns %s child #%d must be a column block' % (where, ki + 1))
+    _validate_blocks(kids, where, asset_names, errors, parent_type=t, depth=depth + 1)
+
+
+def _validate_blocks(blocks, where, asset_names, errors, parent_type=None, depth=0):
+    from . import get as _get_spec
+    for bi, b in enumerate(blocks or []):
+        if not isinstance(b, dict):
+            continue
+        t = b.get("type")
+        spec = _get_spec(t)
+        if spec is not None and spec.container:
+            bwhere = "%s container #%d" % (where, bi + 1)
+            allowed = _PARENT_RULES.get(t)
+            if allowed is not None and parent_type not in allowed:
+                allowed_s = "the page root" if allowed == (None,) else " / ".join(
+                    "a %s" % a for a in allowed if a)
+                errors.append("%s (%s) can only sit in %s" % (bwhere, t, allowed_s))
+            _validate_children(b, t, bwhere, asset_names, errors, t, depth)
 
 
 def _view(b):
@@ -146,6 +189,8 @@ def validate_model(m):
                     what = "button block" if bt in ("button", "image_button") else "block"
                     validate_block(b, "%s #%d in page \"%s\""
                                    % (what, bi + 1, p.get("key") or "?"), asset_names, errors)
+                _validate_blocks(p.get("blocks") or [], "page \"%s\"" % (p.get("key") or "?"),
+                                 asset_names, errors, parent_type=None, depth=0)
             for field in ("header_override", "footer_override"):
                 ov = p.get(field)
                 if ov is not None:

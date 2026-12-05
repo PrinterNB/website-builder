@@ -12,6 +12,8 @@ EXPECTED_TYPES = {
     "heading", "paragraph", "image", "button", "image_button", "divider",
     "quote", "contact_card", "social_links", "custom_html", "strip",
     "gallery", "box", "list", "video", "anchor",
+    # Phase 3 structural containers
+    "section", "container", "columns", "column",
 }
 
 
@@ -57,6 +59,8 @@ class RegistryCompletenessTests(support.Sandbox):
             "gallery": "Gallery", "video": "Video", "list": "List",
             "anchor": "Anchor", "custom_html": "Custom HTML",
             "social_links": "Social links", "contact_card": "Contact card",
+            "section": "Section", "container": "Container",
+            "columns": "Columns", "column": "Column",
         }
         schema = support.build_schema()
         for t in schema["types"]:
@@ -74,6 +78,10 @@ class DefaultBlockTests(support.Sandbox):
             node = support.default_block(t, model)
             self.assertEqual(node["type"], t)
             self.assertTrue(node["id"].startswith("b_"))
+            # placement rules: a column is only legal inside a columns block
+            if t == "column":
+                node = {"id": support.new_id("b"), "type": "columns",
+                        "props": {"columns": 2}, "children": [node]}
             model["pages"] = [{"key": "home", "title": "Home", "blocks": [node]}]
             errors = support.validate_model(model)
             self.assertEqual(errors, [], "default %s block does not validate: %s" % (t, errors))

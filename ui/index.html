@@ -6,6 +6,7 @@
 <title>Website Builder — Editor</title>
 <link rel="stylesheet" href="/ui/styles/tokens.css">
 <link rel="stylesheet" href="/ui/styles/base.css">
+<link rel="stylesheet" href="/ui/styles/chrome.css">
 <link rel="stylesheet" href="/ui/styles/canvas.css">
 <link rel="stylesheet" href="/ui/styles/sidebar.css">
 <link rel="stylesheet" href="/ui/styles/panels.css">
@@ -16,17 +17,61 @@
 </head>
 <body>
 
-<div class="stage" id="stage">
+<div id="topbar">
+  <div class="tb-left">
+    <span class="tb-logo" title="Website Builder">◫</span>
+    <span class="tb-site" id="tb-site-name">Website Builder</span>
+  </div>
+  <div class="tb-center">
+    <button class="tb-btn" id="tb-undo" type="button" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo" disabled>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h8a4 4 0 0 1 0 8H9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="tb-btn" id="tb-redo" type="button" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo" disabled>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l4 4-4 4M16 9H8a4 4 0 0 0 0 8h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="device-ctl" id="device-ctl" aria-label="Preview device width">
+      <button type="button" class="device-btn" data-device="desktop" title="Desktop — full width">Desktop</button>
+      <button type="button" class="device-btn" data-device="tablet" title="Tablet — 768px">Tablet</button>
+      <button type="button" class="device-btn" data-device="phone" title="Phone — 390px">Phone</button>
+    </div>
+  </div>
+  <div class="tb-right">
+    <button class="tb-btn tb-preview" id="tb-preview" type="button" title="Presentation mode — hide editor affordances">Preview</button>
+    <button class="tb-btn tb-primary" id="tb-export" type="button" title="Export the static site">Export</button>
+  </div>
+</div>
 
-  <aside class="sidebar" id="sidebar" data-open="1">
-    <div class="side-head">
-      <h1 class="app-title">Website Builder</h1>
-      <p class="app-sub">Local editor · one JSON model · live preview</p>
+<div id="shell">
+
+  <nav id="rail" aria-label="Editor panels">
+    <button class="rail-btn" data-panel="add" type="button" title="Add elements &amp; sections" aria-label="Add">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="pages" type="button" title="Pages &amp; menu" aria-label="Pages">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="12" height="14" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 7h6M7 10h6M7 13h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="design" type="button" title="Site design &amp; my designs" aria-label="Design">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="10" r="2" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="layers" type="button" title="Page structure (layers)" aria-label="Layers">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l7 4-7 4-7-4 7-4zM3 11l7 4 7-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="rail-btn" data-panel="settings" type="button" title="Export &amp; settings" aria-label="Settings">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 3v2.4M10 14.6V17M3 10h2.4M14.6 10H17M5 5l1.7 1.7M13.3 13.3L15 15M15 5l-1.7 1.7M6.7 13.3L5 15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    </button>
+  </nav>
+
+  <aside id="panel" data-open="1" data-tab="add" aria-label="Editor panel">
+    <div class="panel-head-bar">
+      <span id="panel-title">Add</span>
+      <button class="tb-btn" id="panel-close" type="button" title="Collapse panel (presentation mode)" aria-label="Collapse panel">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
 
-    <div class="side-body" id="side-body">
+    <div class="panel-scroll" id="side-body">
 
-      <section class="group" id="g-add" data-open="1">
+      <section class="group" id="g-add" data-open="1" data-tab="add">
         <button class="group-toggle" id="t-add" data-group="g-add" aria-label="Collapse or expand Add Elements" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -34,7 +79,7 @@
         <div class="gbody" id="b-add"></div>
       </section>
 
-      <section class="group" id="g-sections" data-open="1">
+      <section class="group" id="g-sections" data-open="1" data-tab="add">
         <button class="group-toggle" id="t-sections" data-group="g-sections" aria-label="Collapse or expand Add Sections" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -42,7 +87,7 @@
         <div class="gbody" id="b-sections"></div>
       </section>
 
-      <section class="group" id="g-pages" data-open="1">
+      <section class="group" id="g-pages" data-open="1" data-tab="pages">
         <button class="group-toggle" id="t-pages" data-group="g-pages" aria-label="Collapse or expand Pages and Menu" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -51,7 +96,7 @@
         <div class="gbody2" id="b-menu"></div>
       </section>
 
-      <section class="group" id="g-design" data-open="1">
+      <section class="group" id="g-design" data-open="1" data-tab="design">
         <button class="group-toggle" id="t-design" data-group="g-design" aria-label="Collapse or expand Site Design" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -59,7 +104,7 @@
         <div class="gbody" id="b-design"></div>
       </section>
 
-      <section class="group" id="g-designs" data-open="1">
+      <section class="group" id="g-designs" data-open="1" data-tab="design">
         <button class="group-toggle" id="t-designs" data-group="g-designs" aria-label="Collapse or expand My Designs" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -67,7 +112,7 @@
         <div class="gbody" id="b-designs"></div>
       </section>
 
-      <section class="group" id="g-structure" data-open="1">
+      <section class="group" id="g-structure" data-open="1" data-tab="layers">
         <button class="group-toggle" id="t-structure" data-group="g-structure" aria-label="Collapse or expand Page Structure" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -75,7 +120,7 @@
         <div class="gbody" id="b-structure"></div>
       </section>
 
-      <section class="group" id="g-export" data-open="1">
+      <section class="group" id="g-export" data-open="1" data-tab="settings">
         <button class="group-toggle" id="t-export" data-group="g-export" aria-label="Collapse or expand Export" type="button">
           <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -86,33 +131,12 @@
     </div>
   </aside>
 
-  <div class="edge" id="edge">
-    <button class="collapse-btn" id="collapse-btn" type="button" aria-label="Collapse the editor sidebar (presentation mode)" aria-expanded="true">
-      <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M8 2l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <span class="edge-label" id="edge-label">Editor panel</span>
-  </div>
-
-  <section class="canvas" id="canvas">
-
-    <div class="canvas-bar" id="canvas-bar">
-      <div class="device-ctl" id="device-ctl" aria-label="Preview device width">
-        <button type="button" class="device-btn" data-device="desktop" title="Desktop — full width">Desktop</button>
-        <button type="button" class="device-btn" data-device="tablet" title="Tablet — 768px">Tablet</button>
-        <button type="button" class="device-btn" data-device="phone" title="Phone — 390px">Phone</button>
-      </div>
-      <p class="device-read" id="device-read">Desktop · full width</p>
-      <p class="frame-hint">Frame note: the preview sandbox is the iframe attribute intersected with
-        the server CSP sandbox &mdash; both grant forms, popups, scripts and same-origin, so custom_html
-        &lt;script&gt; tags run here and YouTube/Vimeo embeds can play (embeds need an internet
-        connection; everything else works offline). Links clicked inside the frame swap the preview in place.</p>
-    </div>
-
+  <section id="stage">
     <div class="frame-wrap" id="frame-wrap" data-device="desktop">
       <iframe id="preview-frame" name="sitepreview" title="Live preview of the current page"
-              sandbox="allow-forms allow-popups allow-scripts allow-same-origin"></iframe>
+              sandbox="allow-forms allow-popups allow-scripts allow-modals"></iframe>
     </div>
-
+    <div id="toolbar-layer" aria-hidden="true"></div>
     <div class="status-bar" id="status-bar" aria-live="polite">Loading project&hellip;</div>
   </section>
 

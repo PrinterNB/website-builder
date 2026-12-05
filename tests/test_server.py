@@ -22,7 +22,9 @@ class ProjectApiTests(support.ServerCase):
                                  body=json.dumps(model).encode("utf-8"),
                                  headers={"content-type": "application/json"})
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"ok": True})
+        j = json.loads(body)
+        self.assertTrue(j["ok"])
+        self.assertIn("rev", j)
         self.assertEqual(support.load_model(), model)
 
     def test_post_invalid_json_is_400(self):
@@ -154,7 +156,7 @@ class SchemaTests(support.ServerCase):
         self.assertEqual(status, 200)
         j = json.loads(body)
         self.assertEqual(j["model_version"], 2)
-        self.assertEqual(len(j["types"]), 16)
+        self.assertEqual(len(j["types"]), 20)  # 16 blocks + 4 containers
 
     def test_schema_is_byte_stable_over_http(self):
         self.install("demo.json")
@@ -176,7 +178,10 @@ class RenderBlocksTests(support.ServerCase):
         self.assertEqual(status, 200)
         j = json.loads(body)
         self.assertTrue(j["ok"])
-        self.assertEqual(j["html"][0], "<h1>Hi</h1>")
+        # edit-mode rendering: every known block comes back wrapped for the
+        # canvas bridge (patch-block replaces [data-wb] outerHTML wholesale)
+        self.assertEqual(j["html"][0],
+                         '<div class="wb" data-wb="b_1" data-wb-type="heading"><h1>Hi</h1></div>')
         self.assertIn("[unknown block: bogus]", j["html"][1])
         self.assertIn("[unknown block]", j["html"][2])
 
@@ -194,3 +199,167 @@ class RenderBlocksTests(support.ServerCase):
         status, body = self.post("/api/render-blocks", body=json.dumps(req).encode())
         j = json.loads(body)
         self.assertIn('href="/preview/about.html"', j["html"][0])
+
+
+class SecurityTests(support.ServerCase):
+
+    def test_editor_page_carries_csrf_meta(self):
+        status, body, _ = self.get_full("/")
+        self.assertEqual(status, 200)
+        self.assertIn(b'name="wxb-csrf" content="', body)
+
+    def test_missing_csrf_header_is_403(self):
+        self.install("demo.json")
+        status, _ = self.post_no_csrf("/api/project", body=b"{}")
+        self.assertEqual(status, 403)
+        status, _ = self.post_no_csrf("/api/export")
+        self.assertEqual(status, 403)
+
+    def test_foreign_origin_is_403(self):
+        self.install("demo.json")
+        model = support.fixture_model("demo.json")
+        status, _ = self.post("/api/project",
+                              body=json.dumps(model).encode("utf-8"),
+                              headers={"Origin": "http://evil.example"})
+        self.assertEqual(status, 403)
+
+    def test_null_origin_is_403(self):
+        """What a sandboxed preview frame (opaque origin) sends."""
+        self.install("demo.json")
+        status, _ = self.post("/api/project", body=b"{}",
+                              headers={"Origin": "null"})
+        self.assertEqual(status, 403)
+
+    def test_own_origin_passes(self):
+        self.install("demo.json")
+        model = support.fixture_model("demo.json")
+        status, _ = self.post("/api/project",
+                              body=json.dumps(model).encode("utf-8"),
+                              headers={"Origin": "http://localhost:8000"})
+        self.assertEqual(status, 200)
+
+    def test_preview_sandbox_drops_same_origin(self):
+        self.install("demo.json")
+        _, _, hdrs = self.get_full("/preview/home.html?edit=1")
+        csp = hdrs.get("content-security-policy", "")
+        self.assertIn("sandbox", csp)
+        self.assertNotIn("allow-same-origin", csp)
+        for grant in ("allow-forms", "allow-popups", "allow-scripts"):
+            self.assertIn(grant, csp)
+
+    def test_editor_runtime_is_served(self):
+        self.install("demo.json")
+        self.assertEqual(self.get("/preview/editor.css")[0], 200)
+        self.assertEqual(self.get("/preview/editor-runtime.js")[0], 200)
+
+    def test_edit_mode_marks_blocks_and_export_strips_it(self):
+        self.install("demo.json")
+        _, edit_doc = self.get("/preview/home.html?edit=1")
+        self.assertIn(b'data-wb="', edit_doc)
+        self.assertIn(b"editor-runtime.js", edit_doc)
+        _, export_doc = self.get("/preview/home.html?base=export&edit=1")
+        self.assertNotIn(b"data-wb=", export_doc)
+        self.assertNotIn(b"editor-runtime", export_doc)
+        self.assertNotIn(b"contenteditable", export_doc)
+
+
+class CasHistoryTests(support.ServerCase):
+
+    def _post_model(self, model, rev=..., **kw):
+        body = dict(model)
+        if rev is not Ellipsis:
+            body["__rev"] = rev
+        return self.post("/api/project", body=json.dumps(body).encode("utf-8"), **kw)
+
+    def test_save_with_correct_rev_succeeds_and_bumps(self):
+        self.install("demo.json")
+        model = support.fixture_model("demo.json")
+        rev0 = support.store.read_rev()
+        status, body = self._post_model(model, rev=rev0)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["rev"], rev0 + 1)
+        self.assertEqual(support.store.read_rev(), rev0 + 1)
+
+    def test_save_with_stale_rev_is_409_with_current_model(self):
+        self.install("demo.json")
+        model = support.fixture_model("demo.json")
+        rev0 = support.store.read_rev()
+        status, _ = self._post_model(model, rev=rev0)          # wins, rev -> +1
+        self.assertEqual(status, 200)
+        model["meta"]["name"] = "Second tab edit"
+        status, body = self._post_model(model, rev=rev0)       # stale
+        self.assertEqual(status, 409)
+        j = json.loads(body)
+        self.assertTrue(j["conflict"])
+        self.assertEqual(j["rev"], rev0 + 1)
+        self.assertIsInstance(j["model"], dict)
+
+    def test_history_snapshot_and_restore(self):
+        self.install("demo.json")
+        model = support.fixture_model("demo.json")
+        status, _ = self._post_model(model)
+        self.assertEqual(status, 200)
+        model["meta"]["name"] = "Changed again"
+        self._post_model(model)
+        status, body = self.get("/api/history")
+        self.assertEqual(status, 200)
+        j = json.loads(body)
+        self.assertTrue(j["ok"])
+        self.assertGreaterEqual(len(j["entries"]), 1)
+        first_rev = j["entries"][0]["rev"]
+        status, body = self.get("/api/history/%s" % first_rev)
+        self.assertEqual(status, 200)
+        old_model = json.loads(body)["model"]
+        self.assertEqual(old_model["meta"]["name"], model["meta"]["name"].replace("Changed again", "Demo Site")
+                             if False else support.fixture_model("demo.json")["meta"]["name"])
+        status, body = self.post("/api/restore", body=json.dumps({"rev": first_rev}).encode())
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertEqual(support.load_model()["meta"]["name"],
+                         support.fixture_model("demo.json")["meta"]["name"])
+
+    def test_restore_unknown_rev_is_404(self):
+        self.install("demo.json")
+        status, _ = self.post("/api/restore", body=json.dumps({"rev": 99999}).encode())
+        self.assertEqual(status, 404)
+
+    def test_upload_reports_rev(self):
+        self.install("demo.json")
+        png = (support.FIXTURE_ASSETS_DIR / "kitchen.png").read_bytes()
+        status, body = self.post("/api/upload?name=rev-test.png", body=png)
+        self.assertEqual(status, 200)
+        j = json.loads(body)
+        self.assertEqual(j["rev"], support.store.read_rev())
+
+
+class RenderPageTests(support.ServerCase):
+
+    def test_render_page_payload(self):
+        self.install("demo.json")
+        req = {"key": "home"}
+        status, body = self.post("/api/render-page", body=json.dumps(req).encode())
+        self.assertEqual(status, 200)
+        j = json.loads(body)
+        self.assertTrue(j["ok"])
+        # edit-mode wrappers present, header/footer elements present
+        self.assertIn('data-wb="', j["html"])
+        self.assertIn('<header class="site-header">', j["header"])
+        self.assertIn('<footer class="site-footer">', j["footer"])
+        # the main html must equal what render_page produces for the same page
+        model = support.fixture_model("demo.json")
+        from wxb.render.ctx import RenderCtx
+        from wxb.render.page import render_page
+        doc = render_page(model, "home", "/preview/", True)
+        start = doc.index('<main class="content">') + len('<main class="content">')
+        end = doc.index("</main>", start)
+        self.assertEqual(j["html"], doc[start:end].strip("\n"))
+
+    def test_render_page_unknown_key_404(self):
+        self.install("demo.json")
+        status, _ = self.post("/api/render-page", body=json.dumps({"key": "ghost"}).encode())
+        self.assertEqual(status, 404)
+
+    def test_render_page_requires_csrf(self):
+        self.install("demo.json")
+        status, _ = self.post_no_csrf("/api/render-page", body=b'{"key":"home"}')
+        self.assertEqual(status, 403)

@@ -1,9 +1,13 @@
 import { setStatus } from './dom.js';
 import { S, normalizeModel } from './state.js';
+import { getJson } from './api.js';
 import { renderCards } from './cards.js';
 import { renderSidebar, bindSidebarControls, setFrameDevice } from './sidebar.js';
-import { refreshPreview } from './preview.js';
 import { renderExportPanel } from './export.js';
+import { initChrome, showConflict, refreshTopbar } from './chrome.js';
+import { initToolbar } from '../canvas/toolbar.js';
+import * as bridge from '../canvas/bridge.js';
+import * as controller from '../canvas/controller.js';
 
 /* ---------- 12. boot ---------- */
 
@@ -30,12 +34,28 @@ export async function boot() {
       if (ctS.indexOf('application/json') !== -1) S.schema = await sr.json();
     }
   } catch (e) { /* schema is optional: built-in fallbacks cover the type list */ }
+
+  /* the CAS token: every save carries it as __rev, and a mismatch is a 409.
+     Best-effort -- a missing history endpoint just means we save without CAS. */
+  try {
+    var hr = await getJson('/api/history');
+    if (hr.ok && hr.body && typeof hr.body.rev === 'number') S.rev = hr.body.rev;
+  } catch (e) { /* rev stays 0: the server treats a matching-or-absent rev leniently */ }
+
   S.model = normalizeModel(m);
   S.currentKey = String(S.model.pages[0].key);
+  S.onConflict = showConflict;
+
+  initChrome();
+  initToolbar();
+  controller.init();
+
   renderSidebar();
   renderCards();
   renderExportPanel();
-  refreshPreview();
-  setStatus('Loaded', 'autosave posts the changed model 400 ms after each edit (v ' + S.saveV + ')');
+  refreshTopbar();
+
+  bridge.loadPage(S.currentKey);
+  setStatus('Loaded', 'edits patch the canvas in place; autosave posts the changed model 400 ms after each edit (rev ' + S.rev + ')');
 }
 boot();

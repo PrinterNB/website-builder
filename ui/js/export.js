@@ -4,6 +4,7 @@ import { renderCards } from './cards.js';
 import { refreshPreview } from './preview.js';
 import { renderSidebar } from './sidebar.js';
 import { openConfirm } from './pages.js';
+import { commit } from '../canvas/controller.js';
 
 /* ---------- 11. export + reset ---------- */
 
@@ -28,10 +29,12 @@ export function renderExportPanel() {
 
 export function resetBlank() {
   syncFields();
-  S.model.pages = [blankPage('home', 'Home')];
-  S.currentKey = 'home';
-  S.selectedIdx = null;
-  S.dirty = true; markDirty();
+  commit('reset', function () {
+    S.model.pages = [blankPage('home', 'Home')];
+    S.currentKey = 'home';
+    S.selectedIdx = null;
+    S.selectedId = null;
+  }, { patch: 'main' });
   renderSidebar();
   renderCards();
   refreshPreview();

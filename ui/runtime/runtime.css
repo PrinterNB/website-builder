@@ -1,0 +1,38 @@
+/* editor canvas runtime CSS -- served into the preview iframe in EDIT MODE
+   only (/preview/editor.css). Never part of any export.
+
+   Layout rule: .wb wrappers get position:relative and NOTHING else. No
+   padding, no border, no display, no overflow -- a block-level div with
+   those properties is layout-transparent, margin collapse passes through,
+   and the full-bleed .strip trick (width:100vw; margin-left:calc(50% - 50vw))
+   still computes against the same containing-block width as before. */
+
+.wb { position: relative; }
+
+.wb-hover { outline: 1px solid rgba(79, 140, 126, 0.65); outline-offset: 2px; }
+.wb-selected { outline: 2px solid #4f8c7e; outline-offset: 2px; }
+
+.wb [contenteditable="true"] {
+  outline: 2px solid #4f8c7e;
+  outline-offset: 2px;
+  cursor: text;
+}
+
+/* 2px accent insertion line while dragging */
+.wb-insert-before::before,
+.wb-insert-after::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #4f8c7e;
+  z-index: 99999;
+  pointer-events: none;
+}
+.wb-insert-before::before { top: -4px; }
+.wb-insert-after::before { bottom: -4px; }
+
+/* presentation mode: no affordances at all */
+body.wb-present .wb-hover,
+body.wb-present .wb-selected { outline: none; }
