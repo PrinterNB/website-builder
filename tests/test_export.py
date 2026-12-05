@@ -35,7 +35,12 @@ class ExportMapTests(support.Sandbox):
         self.assertIn("index.html", names)          # home -> index.html
         self.assertIn("about.html", names)
         self.assertIn("style.css", names)
-        for asset in sorted(support.referenced_assets(model)):
+        refs = support.referenced_assets(model)
+        self.assertEqual(sorted(refs),              # NOT vacuous: the demo
+                         ["demo-photo.png",         # fixture references
+                          "demo-portrait.png",      # exactly these three
+                          "demo-square.png"])
+        for asset in sorted(refs):
             self.assertIn("assets/" + asset, names)
 
     def test_referenced_assets_includes_overrides(self):

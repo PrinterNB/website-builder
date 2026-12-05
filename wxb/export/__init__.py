@@ -60,10 +60,13 @@ def referenced_assets(model):
             if not isinstance(b, dict):
                 continue
             t = b.get("type")
-            if t in ("image", "image_button") and b.get("asset"):
-                names.add(str(b["asset"]))
+            # v2 nodes keep fields in props; flat fallback keeps v1-shaped
+            # hand-edited models working (same view as registry.validate._view)
+            f = b.get("props") if isinstance(b.get("props"), dict) else b
+            if t in ("image", "image_button") and f.get("asset"):
+                names.add(str(f["asset"]))
             elif t == "gallery":
-                gnames = b.get("assets")
+                gnames = f.get("assets")
                 if isinstance(gnames, list):
                     for n in gnames:
                         if isinstance(n, str):

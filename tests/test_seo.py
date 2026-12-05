@@ -149,9 +149,15 @@ class ExportMapSeoTests(support.Sandbox):
         self.install("demo.json")
         model = support.load_model()
         names = [n for n, _ in support.build_export_map(model)]
-        # the pre-SEO set, plus the two always-on SEO files
+        # pages + css + the demo fixture's referenced assets + SEO files.
+        # (An earlier version of this test asserted NO assets here -- that had
+        # silently baked in the referenced_assets props bug: v2 nodes keep
+        # fields in props, so image/gallery references were being dropped.)
         self.assertEqual(names[:3], ["index.html", "about.html", "style.css"])
-        self.assertEqual(names[3:], ["robots.txt", "404.html"])
+        self.assertEqual(names[3:6], ["assets/demo-photo.png",
+                                      "assets/demo-portrait.png",
+                                      "assets/demo-square.png"])
+        self.assertEqual(names[6:], ["robots.txt", "404.html"])
 
     def test_no_site_url_zero_seo_page_output(self):
         """Parity rule: no site.url -> pages carry no canonical/sitemap/JSON-LD
