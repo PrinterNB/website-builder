@@ -1,0 +1,276 @@
+{
+  "meta": {
+    "name": "Demo Site",
+    "language": "en"
+  },
+  "theme": {
+    "accent": "#2b59c6",
+    "background": "#f7f6f3",
+    "text": "#1d2430",
+    "font": "serif",
+    "content_width": 760
+  },
+  "header": {
+    "title": "Demo Site",
+    "subtitle": "A fictional site seeded by builder.py",
+    "logo_asset": null,
+    "buttons": [
+      {
+        "label": "Home",
+        "to": "home"
+      },
+      {
+        "label": "About",
+        "to": "about"
+      },
+      {
+        "label": "Pricing",
+        "to": "about",
+        "anchor": "pricing"
+      },
+      {
+        "label": "Email",
+        "url": "mailto:demo@example.com"
+      },
+      {
+        "label": "Gear",
+        "url": "https://example.com/gear",
+        "newtab": true
+      }
+    ]
+  },
+  "footer": {
+    "text": "Made with builder.py -- preview and export share one renderer.",
+    "buttons": [
+      {
+        "label": "Home",
+        "to": "home"
+      },
+      {
+        "label": "About",
+        "to": "about"
+      },
+      {
+        "label": "Email",
+        "url": "mailto:demo@example.com"
+      },
+      {
+        "label": "Gear",
+        "url": "https://example.com/gear",
+        "newtab": true
+      }
+    ]
+  },
+  "pages": [
+    {
+      "key": "home",
+      "title": "Home",
+      "header_override": null,
+      "footer_override": null,
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Welcome to the Demo Site",
+          "level": 1
+        },
+        {
+          "type": "strip",
+          "bg": "#173f5f",
+          "text": "*Full-bleed:* this band ignores the content column and spans the whole viewport.",
+          "align": "center",
+          "height": "medium"
+        },
+        {
+          "type": "paragraph",
+          "text": "This whole site lives in **one JSON file**. The editor writes markdown-lite: *emphasis*, **strong**, [About](to:about) internal links and [the external site](https://example.com) external links."
+        },
+        {
+          "type": "image",
+          "asset": "demo-photo.png",
+          "alt": "Wide gradient demo photo",
+          "width": "wide",
+          "align": "center",
+          "caption": "A **generated** gradient, written to site/assets by the seed script."
+        },
+        {
+          "type": "button",
+          "label": "Go to About",
+          "style": "pill",
+          "to": "about"
+        },
+        {
+          "type": "image_button",
+          "asset": "demo-portrait.png",
+          "alt": "Portrait thumbnail",
+          "label": "Albums",
+          "to": "about",
+          "width": "medium",
+          "shape": "rounded"
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "quote",
+          "text": "One renderer, two destinations: preview and disk.",
+          "attribution": "builder.py"
+        },
+        {
+          "type": "box",
+          "variant": "soft",
+          "title": "Why one renderer?",
+          "lines": [
+            "Preview and export **share one code path**.",
+            "What you see at *localhost:8000* is exactly what lands on disk.",
+            "Panels like this one stay inside the reading column."
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "custom_html",
+          "html": "<div class=\"demo-grid\"><div class=\"demo-cell\">Custom HTML is injected verbatim.</div><div class=\"demo-cell\">Its CSS comes from the same model.</div></div>",
+          "css": ".demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.demo-cell{border:2px dashed var(--accent);padding:14px;background:var(--bg)}"
+        }
+      ]
+    },
+    {
+      "key": "about",
+      "title": "About",
+      "header_override": null,
+      "footer_override": {
+        "text": "The About page keeps only its own two links.",
+        "buttons": [
+          {
+            "label": "Home",
+            "to": "home"
+          },
+          {
+            "label": "About",
+            "to": "about"
+          }
+        ]
+      },
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "About the Demo",
+          "level": 2
+        },
+        {
+          "type": "paragraph",
+          "text": "The header, footer and *buttons* above were inherited from the site header (header_override is null). Back to [Home](to:home). And here is a deliberately dead link: [Old Catalog](to:old-catalog) shows what a missing key looks like."
+        },
+        {
+          "type": "contact_card",
+          "lines": [
+            {
+              "label": "Email",
+              "value": "demo@example.com",
+              "url": "mailto:demo@example.com"
+            },
+            {
+              "label": "Phone",
+              "value": "+1 555 0134",
+              "url": null
+            }
+          ]
+        },
+        {
+          "type": "anchor",
+          "name": "pricing"
+        },
+        {
+          "type": "heading",
+          "text": "Pricing (fictional)",
+          "level": 3
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Starter** - 9 credits/mo",
+            "Pro - 19 credits/mo",
+            "Studio - 29 credits/mo"
+          ]
+        },
+        {
+          "type": "gallery",
+          "assets": [
+            "demo-photo.png",
+            "demo-portrait.png",
+            "demo-square.png"
+          ],
+          "columns": 3,
+          "caption": "Three **generated** gradients: wide, *portrait* and square."
+        },
+        {
+          "type": "video",
+          "url": "https://www.youtube.com/watch?v=eXrd5sNdacA",
+          "title": "NASA's First-Ever Tech Expo and Air Show (real embed)"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Bad values become **visible chips**, never crashes",
+            "Unknown block types chip too",
+            "*Every* text field goes through html.escape first"
+          ]
+        },
+        {
+          "type": "social_links",
+          "items": [
+            {
+              "network": "GitHub",
+              "url": "https://github.com/demo-org",
+              "label": null
+            },
+            {
+              "network": "Mastodon",
+              "url": "https://mastodon.social/@demo",
+              "label": "Mastodon"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "designs": [
+    {
+      "name": "Starter strip",
+      "blocks": [
+        {
+          "type": "strip",
+          "bg": "#173f5f",
+          "text": "New **tagline** band",
+          "align": "center",
+          "height": "low"
+        },
+        {
+          "type": "box",
+          "variant": "outline",
+          "title": "Draft callout",
+          "lines": [
+            "UI-managed catalogue entry; never rendered by the server."
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "demo-photo.png": {
+      "uploaded": "2026-11-14T01:06:57+00:00",
+      "bytes": 154605
+    },
+    "demo-portrait.png": {
+      "uploaded": "2026-11-14T01:06:57+00:00",
+      "bytes": 102765
+    },
+    "demo-square.png": {
+      "uploaded": "2026-11-14T01:06:57+00:00",
+      "bytes": 149062
+    }
+  }
+}

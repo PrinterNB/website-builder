@@ -1,0 +1,1 @@
+"""Rendering: one renderer, two destinations (preview and export)."""

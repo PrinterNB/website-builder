@@ -1,0 +1,85 @@
+"""The export pipeline: one rendered set, written to disk or zipped."""
+
+import io
+import shutil
+import zipfile
+
+from . import const, paths, text
+from .render.page import render_page
+from .render.css import gen_css
+
+asset_on_disk = text.asset_on_disk
+
+
+def build_export_map(model):
+    """[(relative name, bytes)] -- THE RENDERED SET. One renderer for both
+    destinations: POST /api/export writes exactly these, GET /api/export/zip zips
+    exactly these."""
+    out = []
+    for p in model.get("pages", []):
+        if not isinstance(p, dict):
+            continue
+        key = str(p.get("key") or "")
+        if not const.PAGE_KEY_RE.match(key):
+            continue
+        fname = "index.html" if key == "home" else key + ".html"
+        out.append((fname, render_page(model, key, "").encode("utf-8")))
+    out.append(("style.css", gen_css(model).encode("utf-8")))
+    for name in sorted(referenced_assets(model)):
+        if asset_on_disk(name):
+            out.append(("assets/" + name, (paths.ASSETS_DIR / name).read_bytes()))
+    return out
+
+
+def referenced_assets(model):
+    """Asset names referenced by some block (plus header logo -- stated deviation)."""
+    names = set()
+    for p in model.get("pages", []):
+        if not isinstance(p, dict):
+            continue
+        bl = p.get("blocks")
+        for b in (bl if isinstance(bl, list) else []):
+            if not isinstance(b, dict):
+                continue
+            t = b.get("type")
+            if t in ("image", "image_button") and b.get("asset"):
+                names.add(str(b["asset"]))
+            elif t == "gallery":
+                gnames = b.get("assets")
+                if isinstance(gnames, list):
+                    for n in gnames:
+                        if isinstance(n, str):
+                            names.add(n)
+        for ov in (p.get("header_override"),):
+            if isinstance(ov, dict) and ov.get("logo_asset"):
+                names.add(str(ov["logo_asset"]))
+    for top in (model.get("header"), model.get("footer")):
+        if isinstance(top, dict) and top.get("logo_asset"):
+            names.add(str(top["logo_asset"]))
+    return names
+
+
+def do_export(model):
+    """Write the rendered set to disk. Returns dict for the HTTP response."""
+    if paths.EXPORT_DIR.is_dir():  # drop stale files from a previous export
+        shutil.rmtree(str(paths.EXPORT_DIR))
+    paths.EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+    files = []
+    for name, data in build_export_map(model):
+        dest = paths.EXPORT_DIR / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if name.startswith("assets/"):
+            src = paths.ASSETS_DIR / name[len("assets/"):]
+            shutil.copy2(str(src), str(dest))
+        else:
+            dest.write_bytes(data)
+        files.append(name)
+    return {"ok": True, "files": files, "path": str(paths.EXPORT_DIR)}
+
+
+def make_zip(model):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, data in build_export_map(model):
+            zf.writestr(name, data)
+    return buf.getvalue()

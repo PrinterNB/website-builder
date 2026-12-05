@@ -1,0 +1,26 @@
+/* Website Builder editor chrome — local only, nothing fetches externally.
+   8px spacing grid · 10-12px card radii · dark chrome vs. lighter preview canvas. */
+
+:root {
+  --bg: #1f2327;            /* sidebar chrome */
+  --bg-deep: #14171a;       /* preview canvas (the desk behind the page sheet) */
+  --panel: #262b30;
+  --card: #2a2f34;
+  --card-hi: #333a41;
+  --field: #22262a;
+  --line: #3a424a;
+  --line-soft: #30373e;
+  --ink: #e7eaec;
+  --dim: #a7b0b7;
+  --dimmer: #8b949c;
+  --accent: #4f8c7e;
+  --accent-soft: #3c6f64;
+  --accent-ink: #b6d6cc;
+  --warn: #c97a56;
+  --err: #d07262;
+  --mono: ui-monospace, Menlo, Monaco, Consolas, "Courier Prime", monospace;
+  --ui: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --sh-1: 0 1px 3px rgba(0, 0, 0, 0.30);
+  --sh-2: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --sh-sheet: 0 10px 28px rgba(0, 0, 0, 0.45);
+}

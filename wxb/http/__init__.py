@@ -1,0 +1,1 @@
+"""HTTP layer: request handler, routing, static file resolution."""

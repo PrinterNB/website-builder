@@ -1,0 +1,75 @@
+{
+  "meta": {"name": "Kitchen Sink <script>alert(1)</script>", "language": "en"},
+  "theme": {"accent": "#abc", "background": "#f0f0ee", "text": "#101010", "font": "mono", "content_width": 900},
+  "header": {
+    "title": "Kitchen \"sink\"",
+    "subtitle": "probe <img src=x onerror=alert(1)>",
+    "logo_asset": "kitchen.png",
+    "buttons": [
+      {"label": "Home", "to": "home"},
+      {"label": "Junk", "url": "javascript:alert(1)"},
+      {"label": "Dead", "to": "nope"},
+      {"label": "Ext", "url": "https://example.com/x", "newtab": true}
+    ]
+  },
+  "footer": {
+    "text": "footer **bold** [home](to:home) [dead](to:ghost) [ext](https://example.com)",
+    "buttons": []
+  },
+  "pages": [
+    {
+      "key": "home",
+      "title": "Home <b>",
+      "header_override": null,
+      "footer_override": {"text": "own footer", "buttons": [{"label": "X", "url": "https://x.example"}]},
+      "blocks": [
+        {"type": "heading", "text": "H1 <script>alert(1)</script> **b**", "level": 9},
+        {"type": "heading", "text": "bad level", "level": "two"},
+        {"type": "paragraph", "text": "para [x](to:home) [y](to:missing) [z](javascript:alert(1)) [w](https://ok.example) *i*", "level": null},
+        {"type": "image", "asset": "kitchen.png", "alt": "probe \"quote\"", "width": "bogus", "align": "sideways", "caption": "cap **md**"},
+        {"type": "image", "asset": "missing.png", "alt": "", "width": "wide", "align": "left"},
+        {"type": "button", "label": "btn", "style": "weird", "to": "home", "anchor": "sec"},
+        {"type": "button", "label": "no target"},
+        {"type": "image_button", "asset": "kitchen.png", "alt": "a", "label": "l", "to": "about", "width": "wide", "shape": "rounded", "anchor": "pricing"},
+        {"type": "divider"},
+        {"type": "quote", "text": "q", "attribution": "someone"},
+        {"type": "contact_card", "lines": [
+          {"label": "E", "value": "e@x.example", "url": "mailto:e@x.example"},
+          {"label": "P", "value": "123", "url": "javascript:alert(1)"},
+          "not-a-dict"
+        ]},
+        {"type": "social_links", "items": [
+          {"network": "N", "url": "https://n.example", "label": null},
+          {"url": "javascript:x"}
+        ]},
+        {"type": "custom_html", "html": "<div class=\"probe-box\">raw</div>", "css": ".probe-box{color:red}"},
+        {"type": "strip", "bg": "not-a-color", "text": "strip *md*", "align": "middle", "height": "huge"},
+        {"type": "strip", "bg": "#123456", "text": "s2"},
+        {"type": "gallery", "assets": ["kitchen.png", "missing.png", "kitchen.png"], "columns": 9, "caption": "g"},
+        {"type": "gallery", "assets": "not-a-list"},
+        {"type": "box", "variant": "sparkle", "title": "t", "lines": ["l1", "l2"]},
+        {"type": "box", "variant": "soft", "title": null, "lines": "no"},
+        {"type": "list", "ordered": "yes", "items": ["a", "b"]},
+        {"type": "list"},
+        {"type": "video", "url": "https://www.youtube.com/watch?v=eXrd5sNdacA", "title": "yt"},
+        {"type": "video", "url": "https://player.vimeo.com/video/76979871", "title": null},
+        {"type": "video", "url": "javascript:alert(1)"},
+        {"type": "anchor", "name": "sec"},
+        {"type": "anchor", "name": "Bad Name"},
+        {"type": "mystery_block", "whatever": true},
+        "not-a-dict"
+      ]
+    },
+    {
+      "key": "about",
+      "title": "About",
+      "header_override": {"title": "About hdr", "buttons": [{"label": "Home", "to": "home"}]},
+      "footer_override": null,
+      "blocks": [
+        {"type": "paragraph", "text": "about page [home](to:home)"}
+      ]
+    }
+  ],
+  "designs": [{"name": "D1", "blocks": [{"type": "divider"}]}],
+  "assets": {"kitchen.png": {"uploaded": "2026-01-01T00:00:00+00:00", "bytes": 0}}
+}

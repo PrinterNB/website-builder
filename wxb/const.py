@@ -1,0 +1,28 @@
+"""Regexes and frozen constants shared across the app."""
+
+import re
+
+PAGE_KEY_RE = re.compile(r"\A[a-z][a-z0-9-]{0,31}\Z")
+ASSET_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]{1,64}\Z")   # upload endpoint
+ASSET_KEY_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")         # project.json assets keys
+MD_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
+BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+EM_RE = re.compile(r"\*([^*]+?)\*")
+SCHEME_RE = re.compile(r"\A([A-Za-z][A-Za-z0-9+.-]*):")
+HEXCOLOR_RE = re.compile(r"\A#[0-9a-fA-F]{6}\Z")
+HEXCOLOR3_RE = re.compile(r"\A#([0-9a-fA-F]{3})\Z")
+EXPORT_REL_RE = re.compile(r"\A(?:[A-Za-z0-9._-]+/)?[A-Za-z0-9._-]+\Z")
+IMG_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+YT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]{11}\Z")
+YT_PATH_RE = re.compile(r"\A/(?:embed|shorts|v|live)/([A-Za-z0-9_-]{11})\Z")
+VIMEO_PATH_RE = re.compile(r"\A/video/(\d{2,20})\Z")
+MAX_UPLOAD = 25 * 1024 * 1024
+
+FONTS = {
+    "sans": 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    "serif": 'Georgia, Cambria, "Times New Roman", Times, serif',
+    "mono": 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+}
+FONT_DEFAULT = "sans"
+WIDTH_PCT = {"small": "33%", "medium": "60%", "wide": "85%", "full": "100%"}
+COLOR_FALLBACK = {"accent": "#2b59c6", "background": "#f7f6f3", "text": "#1d2430"}

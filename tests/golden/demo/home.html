@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home — Demo Site</title>
+<link rel="stylesheet" href="style.css">
+<style>.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.demo-cell{border:2px dashed var(--accent);padding:14px;background:var(--bg)}</style>
+<!-- custom_html injects markup verbatim; with scripts allowed by the preview sandbox, its script tags run both live and in exported files. -->
+</head>
+<body>
+<header class="site-header"><div class="site-title">Demo Site</div><div class="site-subtitle">A fictional site seeded by builder.py</div><nav class="header-buttons"><a class="btn pill" href="index.html">Home</a><a class="btn pill" href="about.html">About</a><a class="btn pill" href="about.html#pricing">Pricing</a><a class="btn pill" href="mailto:demo@example.com">Email</a><a class="btn pill" href="https://example.com/gear" target="_blank" rel="noopener noreferrer">Gear</a></nav></header>
+<main class="content">
+<h1>Welcome to the Demo Site</h1>
+<div class="strip strip-medium align-center" style="background:#173f5f"><em>Full-bleed:</em> this band ignores the content column and spans the whole viewport.</div>
+<p>This whole site lives in <strong>one JSON file</strong>. The editor writes markdown-lite: <em>emphasis</em>, <strong>strong</strong>, <a href="about.html">About</a> internal links and <a href="https://example.com">the external site</a> external links.</p>
+<figure class="img-align-center"><img class="img-wide" src="assets/demo-photo.png" alt="Wide gradient demo photo"><figcaption class="img-caption">A <strong>generated</strong> gradient, written to site/assets by the seed script.</figcaption></figure>
+<a class="btn pill" href="about.html">Go to About</a>
+<a class="img-button img-medium shape-rounded" href="about.html"><img class="img-medium" src="assets/demo-portrait.png" alt="Portrait thumbnail"><span class="sr-only">Albums</span></a>
+<hr>
+<blockquote><p>One renderer, two destinations: preview and disk.</p><footer class="attribution">builder.py</footer></blockquote>
+<div class="box-panel box-soft" style="background:rgba(43,89,198,0.12)"><div class="box-title">Why one renderer?</div><p class="box-line">Preview and export <strong>share one code path</strong>.</p><p class="box-line">What you see at <em>localhost:8000</em> is exactly what lands on disk.</p><p class="box-line">Panels like this one stay inside the reading column.</p></div>
+<hr>
+<div class="demo-grid"><div class="demo-cell">Custom HTML is injected verbatim.</div><div class="demo-cell">Its CSS comes from the same model.</div></div>
+</main>
+<footer class="site-footer"><div class="footer-text">Made with builder.py -- preview and export share one renderer.</div><nav class="footer-buttons"><a class="btn pill" href="index.html">Home</a><a class="btn pill" href="about.html">About</a><a class="btn pill" href="mailto:demo@example.com">Email</a><a class="btn pill" href="https://example.com/gear" target="_blank" rel="noopener noreferrer">Gear</a></nav></footer>
+</body>
+</html>

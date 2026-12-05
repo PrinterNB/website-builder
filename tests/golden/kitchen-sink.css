@@ -1,0 +1,43 @@
+:root{--accent:#aabbcc;--bg:#f0f0ee;--text:#101010;--content:900px;--stack:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--stack);font-size:17px;line-height:1.6}
+.site-header{max-width:var(--content);margin:0 auto;padding:26px 20px 18px;text-align:center}
+.site-title{font-size:27px;font-weight:700;line-height:1.25}
+.site-subtitle{font-size:16px;opacity:.75}
+.logo{display:block;margin:0 auto;max-width:180px}
+.header-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:12px}
+.footer-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:10px}
+.site-footer{max-width:var(--content);margin:0 auto;padding:18px 20px 24px;text-align:center}
+.footer-text{font-size:.9em;opacity:.85}
+.btn{display:inline-block;padding:9px 18px;font-weight:600;text-decoration:none;text-transform:none}
+.pill{border-radius:999px;background:var(--accent);color:#ffffff}
+.box{border-radius:3px;background:var(--accent);color:#ffffff}
+.btn:hover{filter:brightness(1.12)}
+.content{max-width:var(--content);margin:0 auto;padding:34px 22px 46px}
+h1{font-size:1.9em;margin:.2em 0 .4em}h2{font-size:1.45em;margin:.3em 0 .4em}h3{font-size:1.15em;margin:.4em 0 .3em}
+p{margin:0 0 1em}main p{margin:.2em 0 1em}
+figure{margin:1em 0}
+img{max-width:100%;height:auto}
+.img-small{width:33%}.img-medium{width:60%}.img-wide{width:85%}.img-full{width:100%}
+.img-align-left img{margin:0 auto 0 0}.img-align-center img{margin:0 auto}.img-align-right img{margin:0 0 0 auto}
+.img-caption{font-size:.85em;opacity:.8}
+.img-button{display:block}.img-button img{display:inline-block;vertical-align:top}.shape-square{border-radius:0}.shape-rounded{border-radius:14px}
+hr{border:none;border-top:1px solid var(--accent);margin:1.6em 0}
+blockquote{margin:1em 0;padding:.4em 0 .4em 1em;border-left:3px solid var(--accent)}
+.attribution{font-size:.9em;opacity:.85}
+.contact-card{border:1px solid var(--accent);padding:14px 18px;margin:1em 0}
+.contact-line{margin:.2em 0}.contact-label{font-weight:600}
+.social-links{display:flex;flex-wrap:wrap;gap:14px;margin:1em 0}.social-link{text-decoration:none}
+.chip{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;border:1px dashed #b4482c;background:#fff3cd;color:#713d0d;padding:2px 6px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(1px 1px 1px 1px);clip-path:rect(0px 0px 0px 0px)}
+.strip{width:100vw;margin:1.4em 0;margin-left:calc(50% - 50vw);padding:18px 26px;text-align:center}
+.strip-low{padding:10px 26px}.strip-medium{padding:24px 26px}.strip-tall{padding:48px 26px}
+.align-left{text-align:left}.align-center{text-align:center}.align-right{text-align:right}
+.gallery-fig{margin:1em 0}.gallery{display:grid;gap:10px;margin:0}.gallery-2{grid-template-columns:repeat(2,1fr)}.gallery-3{grid-template-columns:repeat(3,1fr)}.gallery-4{grid-template-columns:repeat(4,1fr)}
+.gallery img{width:100%;aspect-ratio:3/2;object-fit:cover}.gallery-fig .gallery-caption{font-size:.85em;opacity:.8;margin-top:8px}
+.box-panel{border-radius:12px;padding:16px 18px;margin:1em 0}.box-outline{border:1.5px solid var(--accent)}.box-filled{background:var(--accent);color:var(--text)}
+.box-title{font-weight:700;margin:.15em 0 .5em}.box-line{margin:.2em 0 .7em}
+.list-plain{margin:.2em 0 1em;padding:0 0 0 1.4em}.list-ordered{margin:.2em 0 1em;padding:0 0 0 1.6em}.list-plain li,.list-ordered li{margin:.15em 0}
+.video-frame{position:relative;padding-top:56.25%;margin:1.2em 0}.video-iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}
+.video-card{display:block;border:1.5px solid var(--accent);border-radius:10px;padding:14px 18px;margin:1em 0;text-decoration:none}.video-card:hover{filter:brightness(1.12)}
+@media (max-width:640px){.content{padding:22px 14px 34px}.site-header{padding:18px 12px 12px}.header-buttons{flex-direction:column;align-items:center;gap:6px}.footer-buttons{flex-direction:column;align-items:center;gap:6px}.gallery{grid-template-columns:1fr}.strip-low{padding:9px 16px}.strip-medium{padding:16px 16px}.strip-tall{padding:28px 16px}.box-panel{padding:13px 14px}.video-card{padding:11px 14px}.video-frame{margin:0.8em 0}}

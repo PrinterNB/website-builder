@@ -1,0 +1,224 @@
+"""The request handler and routing. Same endpoints as the pre-split builder.py:
+
+  GET  /                       ui/index.html from disk (placeholder if missing)
+  GET  /ui/<any file>          resolved under ui/ by http.static (no-cache)
+  GET  /api/project            project.json bytes
+  POST /api/project            full model JSON -> validated + atomic save
+  GET  /preview/<key>.html     rendered page (CSP sandbox header); ?base=export
+                               switches to the EXPORT base for byte-diffing;
+                               /preview/index.html aliases the "home" page
+  GET  /preview/style.css      generated theme CSS, byte-identical to export
+  GET  /preview/assets/<name>  asset bytes ONLY if name is in model["assets"]
+  POST /api/upload?name=fn     raw bytes body (no multipart); regex+ext+size+magic
+  POST /api/export             render all pages, write style.css, copy used assets
+  GET  /api/export/zip         same rendered set as a zip (stdlib zipfile)
+  GET  /export-view            minimal HTML page linking every export/ file
+  GET  /export/<relpath>       serves exactly one file from export/
+"""
+
+import json
+import socketserver
+import urllib.parse
+from http.server import BaseHTTPRequestHandler
+
+from .. import const, paths, store, text, upload, validate
+from ..export import do_export, make_zip
+from ..render.css import gen_css
+from ..render.page import render_page
+from . import static
+
+PLACEHOLDER_UI = ("<!doctype html><meta charset=\"utf-8\"><title>Editor UI</title>"
+                  "<p>editor UI loading — see ui/ (index.html and its js/ styles/ go here)</p>")
+
+
+def _threading_http_class():
+    import http.server  # module import: name may or may not exist in 3.9
+    cls = getattr(http.server, "ThreadingHTTPServer", None)
+    if cls is None:  # Python 3.9 fallback: same recipe as 3.11+'s stdlib class
+        cls = type("ThreadingHTTPServer", (socketserver.ThreadingMixIn, http.server.HTTPServer),
+                   {"daemon_threads": True})
+    return cls
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        return  # quiet request log; keep stderr clean for test runs
+
+    def _send(self, code, ctype, body, extra_headers=None):
+        if not isinstance(body, bytes):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        for k, v in (extra_headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _read_body(self):
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            n = 0
+        return self.rfile.read(n) if n > 0 else b""
+
+    def _json(self, obj, code=200):
+        self._send(code, "application/json", json.dumps(obj))
+
+    def _not_found(self, what):
+        body = ("<!doctype html><meta charset=\"utf-8\"><title>404</title>"
+                "<p>404 — no route for %s</p>" % text.esc(what))
+        self._send(404, "text/html; charset=utf-8", body)
+
+    def _guess_type(self, name):
+        return static.guess_type(name)
+
+    def do_GET(self):
+        try:
+            self.route_get()
+        except Exception as e:
+            self._send(500, "text/plain; charset=utf-8", "handler failed: %r" % e)
+
+    def do_POST(self):
+        try:
+            self.route_post()
+        except Exception as e:
+            self._send(500, "text/plain; charset=utf-8", "handler failed: %r" % e)
+
+    # -- routes ------------------------------------------------------------
+    def route_get(self):
+        parsed = urllib.parse.urlparse(self.path)
+        p, q = parsed.path, urllib.parse.parse_qs(parsed.query)
+
+        if p == "/":
+            page = paths.UI_DIR / "index.html"
+            if page.is_file():
+                self._send(200, "text/html; charset=utf-8", page.read_bytes())
+            else:
+                self._send(200, "text/html; charset=utf-8", PLACEHOLDER_UI)
+            return
+        if p.startswith("/ui/"):
+            # any real file under ui/ (js/, styles/, ...), never anything else
+            f = static.resolve_ui_path(p[len("/ui/"):])
+            if f is not None:
+                self._send(200, static.guess_type(f.name), f.read_bytes(),
+                           {"Cache-Control": "no-cache"})
+            else:
+                self._not_found(p)
+            return
+        if p == "/api/project":
+            if paths.PROJECT_PATH.is_file():
+                self._send(200, "application/json", paths.PROJECT_PATH.read_bytes())
+            else:
+                self._json({"ok": False, "error": "no project"})
+            return
+        if p.startswith("/preview/"):
+            self.route_preview(p[len("/preview/"):], q)
+            return
+        if p == "/api/export/zip":
+            model = store.load_model()
+            if not isinstance(model, dict):
+                self._not_found(p)
+                return
+            self._send(200, "application/zip", make_zip(model),
+                       {"Content-Disposition": 'attachment; filename="site.zip"'})
+            return
+        if p == "/export-view":
+            self._send(200, "text/html; charset=utf-8", self.export_view_page())
+            return
+        if p.startswith("/export/"):
+            self.route_export_file(p[len("/export/"):])
+            return
+        self._not_found(p)
+
+    def route_post(self):
+        p = urllib.parse.urlparse(self.path).path
+        if p == "/api/project":
+            body = self._read_body()
+            try:
+                model = json.loads(body.decode("utf-8"))
+            except (UnicodeError, ValueError) as e:
+                self._json({"ok": False, "errors": ["invalid JSON: %s" % e]}, 400)
+                return
+            errors = validate.validate_model(model)
+            if errors:
+                self._json({"ok": False, "errors": errors}, 400)
+                return
+            store.save_model(model)
+            self._json({"ok": True})
+            return
+        if p == "/api/upload":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            name = (q.get("name") or [None])[0]
+            data = self._read_body()
+            result = upload.handle_upload(name, data)
+            self._json(result, 200 if result.get("ok") else 400)
+            return
+        if p == "/api/export":
+            model = store.load_model()
+            if not isinstance(model, dict):
+                self._json({"ok": False, "errors": ["no project"]}, 400)
+                return
+            self._json(do_export(model))
+            return
+        self._not_found(p)
+
+    def route_preview(self, tail, q):
+        if tail == "style.css":
+            model = store.load_model()
+            if not isinstance(model, dict):
+                self._not_found(tail)
+                return
+            self._send(200, "text/css; charset=utf-8", gen_css(model))
+            return
+        if tail.startswith("assets/"):
+            # dict-membership in model["assets"] is the path-traversal guard
+            name = tail[len("assets/"):]
+            model = store.load_model()
+            assets = (model or {}).get("assets") if isinstance(model, dict) else None
+            if isinstance(assets, dict) and name in assets and text.asset_on_disk(name):
+                self._send(200, self._guess_type(name), (paths.ASSETS_DIR / name).read_bytes())
+            else:
+                self._not_found(tail)
+            return
+        if tail.endswith(".html"):
+            key = tail[:-5]
+            model = store.load_model()
+            if not isinstance(model, dict):
+                self._not_found(tail)
+                return
+            if key not in text.page_keys(model) and key == "index":
+                key = "home"  # preview alias: the export calls the home page index.html
+            if key not in text.page_keys(model):
+                self._not_found(tail)
+                return
+            base = "" if (q.get("base") or [""])[0] == "export" else "/preview/"
+            doc = render_page(model, key, base)
+            self._send(200, "text/html; charset=utf-8", doc,
+                       {"Content-Security-Policy":
+                        "sandbox allow-forms allow-popups allow-scripts allow-same-origin"})
+            return
+        self._not_found(tail)
+
+    def route_export_file(self, rel):
+        if not const.EXPORT_REL_RE.match(rel):
+            self._not_found("/export/" + rel)
+            return
+        f = paths.EXPORT_DIR / rel
+        if f.is_file():
+            self._send(200, self._guess_type(rel), f.read_bytes())
+        else:
+            self._not_found("/export/" + rel)
+
+    def export_view_page(self):
+        import os
+        names = []
+        if paths.EXPORT_DIR.is_dir():
+            for f in paths.EXPORT_DIR.rglob("*"):
+                if f.is_file():
+                    names.append(str(f.relative_to(paths.EXPORT_DIR)).replace(os.sep, "/"))
+        names.sort()
+        links = "".join('<a href="/export/%s">%s</a><br>' % (n, text.esc(n)) for n in names)
+        return ("<!doctype html><meta charset=\"utf-8\"><title>Export</title>"
+                "<h2>export/ (%d files)</h2>%s" % (len(names), links))

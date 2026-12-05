@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home &lt;b&gt; — Kitchen Sink &lt;script&gt;alert(1)&lt;/script&gt;</title>
+<link rel="stylesheet" href="style.css">
+<style>.probe-box{color:red}</style>
+<!-- custom_html injects markup verbatim; with scripts allowed by the preview sandbox, its script tags run both live and in exported files. -->
+</head>
+<body>
+<header class="site-header"><div class="site-title">Kitchen &quot;sink&quot;</div><div class="site-subtitle">probe &lt;img src=x onerror=alert(1)&gt;</div><img class="logo" src="assets/kitchen.png" alt=""><nav class="header-buttons"><a class="btn pill" href="index.html">Home</a>Junk<span class="chip">[Broken link: nope]</span><a class="btn pill" href="https://example.com/x" target="_blank" rel="noopener noreferrer">Ext</a></nav></header>
+<main class="content">
+<h2>H1 &lt;script&gt;alert(1)&lt;/script&gt; <strong>b</strong></h2>
+<h2>bad level</h2>
+<p>para <a href="index.html">x</a> <span class="chip">[Broken link: missing]</span> z) <a href="https://ok.example">w</a> <em>i</em></p>
+<figure class="img-align-center"><img class="img-medium" src="assets/kitchen.png" alt="probe &quot;quote&quot;"><figcaption class="img-caption">cap <strong>md</strong></figcaption></figure>
+<span class="chip">[missing image: missing.png]</span>
+<a class="btn pill" href="index.html#sec">btn</a>
+<span class="chip">[Broken link: (no target)]</span>
+<a class="img-button img-wide shape-rounded" href="about.html#pricing"><img class="img-wide" src="assets/kitchen.png" alt="a"><span class="sr-only">l</span></a>
+<hr>
+<blockquote><p>q</p><footer class="attribution">someone</footer></blockquote>
+<div class="contact-card"><div class="contact-line"><span class="contact-label">E</span><a href="mailto:e@x.example">e@x.example</a></div><div class="contact-line"><span class="contact-label">P</span><span>123</span></div></div>
+<div class="social-links"><a class="social-link" href="https://n.example">N</a><span class="social-link"></span></div>
+<div class="probe-box">raw</div>
+<div class="strip strip-medium align-center" style="background:#e3e6e8">strip <em>md</em></div>
+<div class="strip strip-medium align-center" style="background:#123456">s2</div>
+<figure class="gallery-fig"><div class="gallery gallery-3"><img class="gallery-cell" src="assets/kitchen.png" alt="kitchen.png"><span class="chip">[missing asset: missing.png]</span><img class="gallery-cell" src="assets/kitchen.png" alt="kitchen.png"></div><figcaption class="gallery-caption">g</figcaption></figure>
+<span class="chip">[bad gallery: assets must be a list]</span>
+<div class="box-panel box-outline"><div class="box-title">t</div><p class="box-line">l1</p><p class="box-line">l2</p></div>
+<div class="box-panel box-soft" style="background:rgba(170,187,204,0.12)"></div>
+<ul class="list-plain"><li>a</li><li>b</li></ul>
+<span class="chip">[bad list: items must be a list]</span>
+<div class="video-frame"><iframe class="video-iframe" loading="lazy" src="https://www.youtube-nocookie.com/embed/eXrd5sNdacA" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="yt"></iframe></div>
+<div class="video-frame"><iframe class="video-iframe" loading="lazy" src="https://player.vimeo.com/video/76979871" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Video"></iframe></div>
+<span class="chip">[bad video link: javascript:alert(1)]</span>
+<a id="sec"></a>
+<span class="chip">[bad anchor: &#x27;Bad Name&#x27;]</span>
+<span class="chip">[unknown block: mystery_block]</span>
+<span class="chip">[unknown block]</span>
+</main>
+<footer class="site-footer"><div class="footer-text">own footer</div><nav class="footer-buttons"><a class="btn pill" href="https://x.example">X</a></nav></footer>
+</body>
+</html>

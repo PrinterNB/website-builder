@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About — Demo Site</title>
+<link rel="stylesheet" href="style.css">
+<!-- custom_html injects markup verbatim; with scripts allowed by the preview sandbox, its script tags run both live and in exported files. -->
+</head>
+<body>
+<header class="site-header"><div class="site-title">Demo Site</div><div class="site-subtitle">A fictional site seeded by builder.py</div><nav class="header-buttons"><a class="btn pill" href="index.html">Home</a><a class="btn pill" href="about.html">About</a><a class="btn pill" href="about.html#pricing">Pricing</a><a class="btn pill" href="mailto:demo@example.com">Email</a><a class="btn pill" href="https://example.com/gear" target="_blank" rel="noopener noreferrer">Gear</a></nav></header>
+<main class="content">
+<h2>About the Demo</h2>
+<p>The header, footer and <em>buttons</em> above were inherited from the site header (header_override is null). Back to <a href="index.html">Home</a>. And here is a deliberately dead link: <span class="chip">[Broken link: old-catalog]</span> shows what a missing key looks like.</p>
+<div class="contact-card"><div class="contact-line"><span class="contact-label">Email</span><a href="mailto:demo@example.com">demo@example.com</a></div><div class="contact-line"><span class="contact-label">Phone</span><span>+1 555 0134</span></div></div>
+<a id="pricing"></a>
+<h3>Pricing (fictional)</h3>
+<ol class="list-ordered"><li><strong>Starter</strong> - 9 credits/mo</li><li>Pro - 19 credits/mo</li><li>Studio - 29 credits/mo</li></ol>
+<figure class="gallery-fig"><div class="gallery gallery-3"><img class="gallery-cell" src="assets/demo-photo.png" alt="demo-photo.png"><img class="gallery-cell" src="assets/demo-portrait.png" alt="demo-portrait.png"><img class="gallery-cell" src="assets/demo-square.png" alt="demo-square.png"></div><figcaption class="gallery-caption">Three <strong>generated</strong> gradients: wide, <em>portrait</em> and square.</figcaption></figure>
+<div class="video-frame"><iframe class="video-iframe" loading="lazy" src="https://www.youtube-nocookie.com/embed/eXrd5sNdacA" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="NASA&#x27;s First-Ever Tech Expo and Air Show (real embed)"></iframe></div>
+<ul class="list-plain"><li>Bad values become <strong>visible chips</strong>, never crashes</li><li>Unknown block types chip too</li><li><em>Every</em> text field goes through html.escape first</li></ul>
+<div class="social-links"><a class="social-link" href="https://github.com/demo-org">GitHub</a><a class="social-link" href="https://mastodon.social/@demo">Mastodon</a></div>
+</main>
+<footer class="site-footer"><div class="footer-text">The About page keeps only its own two links.</div><nav class="footer-buttons"><a class="btn pill" href="index.html">Home</a><a class="btn pill" href="about.html">About</a></nav></footer>
+</body>
+</html>

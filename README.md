@@ -1,9 +1,9 @@
 # Website Builder
 
-A local, stdlib-only website builder. One Python file (`builder.py`) serves an
-editor UI and renders the site from a single JSON model (`site/project.json`).
-Preview and export share one renderer, so what you see is byte-for-byte what
-gets written.
+A local, stdlib-only website builder. A small Python server (entry shim
+`builder.py`, app in the `wxb/` package) serves an editor UI and renders the
+site from a single JSON model (`site/project.json`). Preview and export share
+one renderer, so what you see is byte-for-byte what gets written.
 
 ## Run it
 
@@ -12,6 +12,29 @@ gets written.
 
 First run seeds a two-page demo project. Everything (model, uploads, export)
 lives in folders next to `builder.py`.
+
+## Tests
+
+    python3 -m tests                   # full suite (parity, render, export, HTTP, store)
+    python3 -m tests --update-golden   # regenerate tests/golden after an intentional
+                                       # renderer change; the git diff IS the review
+
+The keystone test asserts the preview/export byte-parity invariant against a
+real running server: `/preview/<key>.html?base=export` must equal
+`render_page(model, key, "")` and the file `do_export` writes, for every
+fixture page. `tests/golden/` freezes the exact rendered bytes of two fixture
+models (`tests/fixtures/`) so any accidental renderer drift shows as a diff.
+
+## Layout
+
+    builder.py       entry shim (python3 builder.py -> wxb.app.main())
+    wxb/             the app: paths, const, text safety, render/ (blocks, page,
+                     generated CSS), store (cached load + atomic save), validate,
+                     upload, seed, export, http/ (server + ui/ static resolver)
+    ui/              editor chrome: index.html shell, js/ (native ES modules,
+                     no build step), styles/ (plain CSS files)
+    tests/           python3 -m tests; fixtures + goldens included
+    site/ export/    gitignored working data (model, uploads, exported site)
 
 ## Editing
 

@@ -1,0 +1,18 @@
+/* ---------- export ---------- */
+
+.export-ctl button {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--dim);
+  font: 11.5px var(--ui);
+  padding: 6px 10px;
+  cursor: pointer;
+  width: 100%;
+  text-align: left;
+}
+.export-ctl button:hover { color: var(--ink); border-color: var(--accent); background: var(--card-hi); }
+.export-result { font-size: 11.5px; margin: 8px 0 0; }
+.export-result a { color: var(--accent-ink); text-decoration: underline; }
+.export-result code { font: 11px var(--mono); color: var(--warn); }
+.export-result .cnt { color: var(--dim); }

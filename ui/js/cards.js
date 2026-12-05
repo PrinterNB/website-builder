@@ -1,0 +1,294 @@
+import { mkEl, setAttr, deepCopy, CARD_AREA } from './dom.js';
+import { iconNode } from './icons.js';
+import { S, currentPage, markDirty, syncFields } from './state.js';
+import {
+  watch, makeTextField, makeTextarea, makeSelectField, makeTextFieldInput,
+  makeBoolField, makeHexField, makeSlugField, makeUploadBox, makeRows,
+  makeStringRows, makeAssetRows, addTargetFields, appendGroup,
+} from './fields.js';
+
+/* ---------- 3. block cards ---------- */
+
+export var KNOWN_TYPES = ['heading', 'paragraph', 'image', 'button', 'image_button',
+                   'divider', 'quote', 'contact_card', 'social_links', 'custom_html',
+                   'strip', 'gallery', 'box', 'list', 'video', 'anchor'];
+
+export function buildCard(pg, block, idx) {
+  var type = (typeof block.type === 'string') ? block.type : 'unknown';
+  var root = mkEl('div', 'card' + (type === 'custom_html' ? ' custom-html' : ''));
+  setAttr(root, 'data-block', type);
+  setAttr(root, 'draggable', 'true');
+
+  var top = mkEl('header', 'card-top');
+  var chip = mkEl('strong', 'type-chip');
+  chip.appendChild(iconNode((KNOWN_TYPES.indexOf(type) >= 0) ? type : 'design'));
+  chip.appendChild(document.createTextNode((KNOWN_TYPES.indexOf(type) >= 0) ? type : '(unsupported block)'));
+  top.appendChild(chip);
+  if (type === 'custom_html') {
+    var raw = mkEl('span', 'raw-tag');
+    raw.textContent = 'RAW — pasted HTML is not escaped';
+    top.appendChild(raw);
+  }
+  var idxTag = mkEl('span', 'card-idx');
+  idxTag.textContent = '#' + (idx + 1);
+  top.appendChild(idxTag);
+  var group = mkEl('div', 'card-ctrl-group');
+  var delBtn = mkEl('button', 'card-ctrl delete-btn');
+  delBtn.textContent = 'Delete';
+  var dupBtn = mkEl('button', 'card-ctrl duplicate-btn');
+  dupBtn.textContent = 'Duplicate';
+  var upBtn = mkEl('button', 'card-ctrl move-btn up-btn');
+  upBtn.textContent = 'up';
+  var dnBtn = mkEl('button', 'card-ctrl move-btn down-btn');
+  dnBtn.textContent = 'down';
+  group.appendChild(delBtn);
+  group.appendChild(dupBtn);
+  group.appendChild(upBtn);
+  group.appendChild(dnBtn);
+  top.appendChild(group);
+  root.appendChild(top);
+
+  var note = mkEl('div', 'card-note');
+  note.textContent = S.pendingNotes[idx] || '';
+  root.appendChild(note);
+
+  var card = { root: root, uiFields: [], rowCommits: [], idx: idx, block: block,
+               note: note, uploadBox: null, uploadTarget: 'block' };
+
+  if (type === 'heading') {
+    var h = makeTextField(card, block, 'text', 'text:', null);
+    appendGroup(root, h);
+    var lv = makeSelectField(card, block, 'level', [['1', '1 (H1)'], ['2', '2 (H2)'], ['3', '3 (H3)']], 'level:', true);
+    appendGroup(root, lv);
+  } else if (type === 'paragraph') {
+    var p = makeTextField(card, block, 'text', 'text:',
+      '**bold** *italic* [label](to:key) [label](https://url)');
+    appendGroup(root, p);
+  } else if (type === 'image') {
+    var a = makeTextFieldInput(card, block, 'asset', 'asset:', 'asset-options');
+    appendGroup(root, a);
+    var alt = makeTextField(card, block, 'alt', 'alt text:', null);
+    appendGroup(root, alt);
+    var w = makeSelectField(card, block, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide'], ['full', 'full']], 'width:', false);
+    appendGroup(root, w);
+    var al = makeSelectField(card, block, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
+    appendGroup(root, al);
+    var cp = makeTextField(card, block, 'caption', 'caption:', null);
+    appendGroup(root, cp);
+    var ub = makeUploadBox(card, idx, 'block');
+    appendGroup(root, ub);
+  } else if (type === 'button') {
+    var lb = makeTextField(card, block, 'label', 'label:', null);
+    appendGroup(root, lb);
+    var st = makeSelectField(card, block, 'style', [['pill', 'pill'], ['box', 'box']], 'style:', false);
+    appendGroup(root, st);
+    appendGroup(root, addTargetFields(card, block, lb[1]));
+  } else if (type === 'image_button') {
+    var ib = makeTextFieldInput(card, block, 'asset', 'asset:', 'asset-options');
+    appendGroup(root, ib);
+    var ia = makeTextField(card, block, 'alt', 'alt text:', null);
+    appendGroup(root, ia);
+    var il = makeTextField(card, block, 'label', 'label:', null);
+    appendGroup(root, il);
+    var iw = makeSelectField(card, block, 'width', [['small', 'small'], ['medium', 'medium'], ['wide', 'wide']], 'width:', false);
+    appendGroup(root, iw);
+    var ish = makeSelectField(card, block, 'shape', [['square', 'square'], ['rounded', 'rounded']], 'shape:', false);
+    appendGroup(root, ish);
+    appendGroup(root, addTargetFields(card, block, il[1]));
+    var iub = makeUploadBox(card, idx, 'block');
+    appendGroup(root, iub);
+  } else if (type === 'strip') {
+    var sx = makeTextField(card, block, 'text', 'banner text:', '**bold** *italic* [label](to:key)');
+    appendGroup(root, sx);
+    var sbg = makeHexField(card, block, 'bg', 'banner background hex:');
+    appendGroup(root, sbg);
+    var sa = makeSelectField(card, block, 'align', [['left', 'left'], ['center', 'center'], ['right', 'right']], 'align:', false);
+    appendGroup(root, sa);
+    var sh = makeSelectField(card, block, 'height', [['low', 'low'], ['medium', 'medium'], ['tall', 'tall']], 'height:', false);
+    appendGroup(root, sh);
+  } else if (type === 'gallery') {
+    var ga = makeAssetRows(card, block, 'assets');
+    appendGroup(root, ga);
+    var gc = makeSelectField(card, block, 'columns', [['2', '2'], ['3', '3'], ['4', '4']], 'columns:', true);
+    appendGroup(root, gc);
+    var gc2 = makeTextField(card, block, 'caption', 'caption:', null);
+    appendGroup(root, gc2);
+    var gub = makeUploadBox(card, idx, 'assets');
+    appendGroup(root, gub);
+  } else if (type === 'box') {
+    var bv = makeSelectField(card, block, 'variant', [['outline', 'outline'], ['filled', 'filled'], ['soft', 'soft']], 'variant:', false);
+    appendGroup(root, bv);
+    var bt = makeTextField(card, block, 'title', 'title:', null);
+    appendGroup(root, bt);
+    var bl = makeStringRows(card, block, 'lines', '', 'line');
+    appendGroup(root, bl);
+  } else if (type === 'list') {
+    var lo = makeBoolField(card, block, 'ordered', 'ordered? (numbered list)');
+    appendGroup(root, lo);
+    var li2 = makeStringRows(card, block, 'items', '', 'item');
+    appendGroup(root, li2);
+  } else if (type === 'video') {
+    var vu = makeTextField(card, block, 'url', 'url (YouTube / Vimeo / any link):', null);
+    appendGroup(root, vu);
+    var vt = makeTextField(card, block, 'title', 'title:', null);
+    appendGroup(root, vt);
+  } else if (type === 'anchor') {
+    var an = makeSlugField(card, block, 'name', 'anchor name (buttons jump here):', false);
+    appendGroup(root, an);
+    var anNote = mkEl('div', 'card-note');
+    anNote.textContent = 'Anchored point on this page — a button with anchor "' + String(block.name == null ? '' : block.name) + '" jumps here.';
+    root.appendChild(anNote);
+  } else if (type === 'divider') {
+    var dnote = mkEl('div', 'card-note');
+    dnote.textContent = 'no fields — just a rule';
+    root.appendChild(dnote);
+  } else if (type === 'quote') {
+    var q = makeTextField(card, block, 'text', 'quote text:', null);
+    appendGroup(root, q);
+    var at = makeTextField(card, block, 'attribution', 'attribution:', null);
+    appendGroup(root, at);
+  } else if (type === 'contact_card') {
+    var rc = makeRows(card, block, 'lines', ['label', 'value', 'url'], { label: '', value: '', url: '' }, 'line');
+    appendGroup(root, rc);
+  } else if (type === 'social_links') {
+    var rs = makeRows(card, block, 'items', ['network', 'url', 'label'], { network: '', url: '', label: '' }, 'item');
+    appendGroup(root, rs);
+  } else if (type === 'custom_html') {
+    var hh = makeTextarea(card, block, 'html', 'html (RAW):');
+    appendGroup(root, hh);
+    var cc = makeTextarea(card, block, 'css', 'css (RAW):');
+    appendGroup(root, cc);
+  } else {
+    var un = mkEl('div', 'card-note err');
+    un.textContent = 'Unknown block type — edit the raw JSON below; the save keeps it verbatim unless you change it.';
+    root.appendChild(un);
+    var ta = mkEl('textarea', 'field ta-raw');
+    ta.value = JSON.stringify(block, null, 2);
+    var commitRaw = function () {
+      try {
+        var parsed = JSON.parse(ta.value);
+        if (!parsed || typeof parsed !== 'object') throw new Error('raw JSON must be an object');
+        var keys = [];
+        for (var k in block) keys.push(k);
+        for (var ki = 0; ki < keys.length; ki++) delete block[keys[ki]];
+        for (var pk in parsed) block[pk] = parsed[pk];
+      } catch (e) {
+        card.note.textContent = 'Raw JSON edit kept: parse error — not applied. (' + String(e) + ')';
+        S.pendingNotes[idx] = card.note.textContent;
+      }
+    };
+    card.uiFields.push(commitRaw);
+    watch(ta, commitRaw);
+    var lab = mkEl('span', 'field-label');
+    lab.textContent = 'raw JSON:';
+    root.appendChild(lab);
+    root.appendChild(ta);
+  }
+
+  delBtn.addEventListener('click', function () {
+    syncFields();
+    var arr = pg.blocks;
+    if (idx >= 0 && idx < arr.length) arr.splice(idx, 1);
+    if (S.selectedIdx === idx) S.selectedIdx = null;
+    S.dirty = true; markDirty();
+    renderCards();
+  });
+  dupBtn.addEventListener('click', function () {
+    syncFields();
+    var arr2 = pg.blocks;
+    if (idx >= 0 && idx < arr2.length) {
+      arr2.splice(idx + 1, 0, deepCopy(arr2[idx]));
+      S.selectedIdx = idx + 1;
+      S.dirty = true; markDirty();
+      renderCards();
+    }
+  });
+  function addMoveHandler(btn, dir) {
+    btn.addEventListener('click', function () { moveBlock(idx, idx + dir); });
+  }
+  addMoveHandler(upBtn, -1);
+  addMoveHandler(dnBtn, 1);
+
+  root.addEventListener('click', function () {
+    S.selectedIdx = idx;
+    for (var li = 0; li < S.liveCards.length; li++) {
+      var c2 = S.liveCards[li];
+      if (c2.idx === S.selectedIdx) c2.root.classList.add('selected');
+      else c2.root.classList.remove('selected');
+    }
+  });
+  return card;
+}
+
+export function renderCards() {
+  if (!CARD_AREA) return;
+  CARD_AREA.innerHTML = '';
+  S.liveCards = [];
+  S.dragFrom = null;
+  S.dragHover = null;
+  var pg = currentPage();
+  if (!pg) return;
+  for (var i = 0; i < pg.blocks.length; i++) {
+    var block = pg.blocks[i];
+    if (!block || typeof block !== 'object') block = { type: 'unknown', note: 'missing block' };
+    pg.blocks[i] = block;
+    var card = buildCard(pg, block, i);
+    S.liveCards.push(card);
+    CARD_AREA.appendChild(card.root);
+  }
+  for (var li = 0; li < S.liveCards.length; li++) {
+    var c = S.liveCards[li];
+    c.note.textContent = S.pendingNotes[c.idx] || '';
+    if (S.selectedIdx === c.idx) c.root.classList.add('selected');
+  }
+}
+
+export function findCardUI(node) {
+  if (!node) return null;
+  for (var i = 0; i < S.liveCards.length; i++) {
+    var c = S.liveCards[i];
+    if (c.root === node || c.root.contains(node)) return c;
+  }
+  return null;
+}
+
+export function moveBlock(from, to) {
+  var pg = currentPage();
+  if (!pg) return;
+  var arr = pg.blocks;
+  if (from < 0 || to < 0 || from >= arr.length || to >= arr.length || from === to) return;
+  syncFields();
+  var moved = arr.splice(from, 1)[0];
+  arr.splice(to, 0, moved);
+  S.selectedIdx = to;
+  S.dirty = true; markDirty();
+  renderCards();
+}
+
+document.addEventListener('keydown', function (e) {
+  if (S.selectedIdx == null || !S.model) return;
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  var ae = document.activeElement;
+  if (ae && ae.isContentEditable) return;
+  var pg = currentPage();
+  if (!pg) return;
+  var target = S.selectedIdx + (e.key === 'ArrowDown' ? 1 : -1);
+  if (target < 0 || target >= pg.blocks.length) return;
+  e.preventDefault();
+  moveBlock(S.selectedIdx, target);
+});
+
+document.addEventListener('dragstart', function (e) {
+  var c = findCardUI(e.target);
+  if (c) { S.dragFrom = c.idx; S.dragHover = null; }
+});
+document.addEventListener('dragover', function (e) {
+  if (S.dragFrom == null) return;
+  var c = findCardUI(e.target);
+  if (c) S.dragHover = c.idx;
+});
+document.addEventListener('dragend', function (e) {
+  if (S.dragFrom != null && S.dragHover != null && S.dragHover !== S.dragFrom) moveBlock(S.dragFrom, S.dragHover);
+  S.dragFrom = null;
+  S.dragHover = null;
+});

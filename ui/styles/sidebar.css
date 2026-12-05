@@ -1,0 +1,106 @@
+/* ============ sidebar groups ============ */
+
+.group { position: relative; }
+.group-head {
+  margin: 0 0 8px 28px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+}
+.group-toggle {
+  position: absolute;
+  left: 2px;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dimmer);
+  cursor: pointer;
+  padding: 3px;
+}
+.group-toggle:hover { background: var(--card); color: var(--ink); }
+.group-toggle svg { width: 13px; height: 13px; transform-origin: center; transition: transform 200ms ease; }
+.group[data-open="1"] .group-toggle svg { transform: rotate(90deg); }
+.group[data-open="0"] .group-head { color: var(--dimmer); }
+.group[data-open="0"] .gbody,
+.group[data-open="0"] .gbody2 { display: none; }
+.group-sep { flex: none; height: 1px; background: var(--line-soft); margin: 0 0 8px; }
+
+/* ---------- add elements: labelled chip rows ---------- */
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: #23282d;
+}
+.chip-row-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  border-right: 1px solid var(--line-soft);
+  padding: 0 8px 0 0;
+  margin: 0 0 0 -8px;
+}
+.chip-row-label.end { border-right: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font: 11.5px var(--ui);
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease;
+}
+.chip:hover { background: var(--card-hi); border-color: var(--accent); transform: translateY(-1px); }
+.chip:active { transform: translateY(0) scale(0.97); }
+.chip svg { width: 16px; height: 16px; flex: none; }
+.chip.raw { border: 1px solid var(--warn); background: #2e2823; }
+.chip.raw:hover { background: #352e28; }
+.chip.raw .tl { color: var(--warn); font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; }
+.chip .tl { font-weight: 600; }
+
+/* ---------- add sections: preset cards ---------- */
+
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  background: var(--card);
+  cursor: pointer;
+  min-height: 40px;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.preset-row:hover { background: var(--card-hi); border-color: var(--accent); }
+.preset-row svg { width: 20px; height: 20px; flex: none; }
+.preset-name { font-size: 12.5px; font-weight: 700; color: var(--ink); margin: 0; }
+.preset-meta { font-size: 10.5px; color: var(--dimmer); margin: 0; }
+.preset-tag {
+  font-size: 9.5px;
+  color: var(--accent-ink);
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  padding: 1px 6px;
+  background: #23282d;
+}
+.preset-blocks { font-size: 9.5px; color: var(--dim); margin: 0; letter-spacing: 0.04em; }
