@@ -284,6 +284,23 @@ class ExportFanOutTests(support.Sandbox):
         self.assertNotIn("search.json", dict(build_export_map(_blog(tags=True) | {
             "collections": [], "items": {}})))
 
+    def test_search_js_ships_next_to_search_json(self):
+        """The vanilla search widget is emitted only with the collections
+        fan-out -- a collection-free site gains no new files."""
+        self.assertIn("search.js", self.files)
+        js = self.files["search.js"].decode()
+        # JS-ish: a comment header, no build artifacts, no imports
+        self.assertTrue(js.startswith("/*"), "must start with a comment")
+        self.assertIn("wxbSearch", js)
+        self.assertIn("data-wxb-search", js)
+        self.assertNotIn("import ", js)
+        plain = dict(build_export_map(_blog() | {"collections": [], "items": {}}))
+        self.assertNotIn("search.js", plain)
+
+    def test_search_js_is_deterministic(self):
+        self.assertEqual(self.files["search.js"],
+                         dict(build_export_map(support.load_model()))["search.js"])
+
     def test_item_page_links_are_relative_to_its_depth(self):
         page = self.files["posts/hello/index.html"].decode()
         self.assertIn('href="../../style.css"', page)
@@ -311,7 +328,8 @@ class ExportFanOutTests(support.Sandbox):
         res = do_export(self.model)
         self.assertTrue(res["ok"])
         for name in ("posts/hello/index.html", "posts/index.html",
-                     "posts/tag/news/index.html", "posts/feed.xml", "search.json"):
+                     "posts/tag/news/index.html", "posts/feed.xml",
+                     "search.json", "search.js"):
             self.assertTrue((support.paths_mod.EXPORT_DIR / name).is_file(), name)
         self.assertFalse((support.paths_mod.EXPORT_DIR / "post.html").exists())
 

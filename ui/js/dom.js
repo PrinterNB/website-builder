@@ -2,8 +2,6 @@
 
 export var statusBar = document.querySelector('#status-bar');
 
-export const SIDEBAR = document.querySelector('#sidebar');
-export const SIDE_BODY = document.querySelector('#side-body');
 export const FRAME = document.querySelector('#preview-frame');
 export const FRAME_WRAP = document.querySelector('#frame-wrap');
 export const ASSET_DATALIST = document.querySelector('#asset-options');
@@ -17,11 +15,8 @@ export const DESIGN_BODY2 = document.querySelector('#b-designs');
 export const CARD_AREA = document.querySelector('#b-structure');
 export const EXPORT_PANEL = document.querySelector('#b-export');
 export const DATA_BODY = document.querySelector('#b-data');
-export const CANVAS_BAR = document.querySelector('#canvas-bar');
-export const DEVICE_READ = document.querySelector('#device-read');
 
 /* Phase 2 shell chrome: top bar, icon rail, panel host, toolbar layer. */
-export const STAGE = document.querySelector('#stage');
 export const STAGE_LAYER = document.querySelector('#toolbar-layer');
 export const PANEL = document.querySelector('#panel');
 export const PANEL_TITLE = document.querySelector('#panel-title');
@@ -32,9 +27,6 @@ export const TB_UNDO = document.querySelector('#tb-undo');
 export const TB_REDO = document.querySelector('#tb-redo');
 export const TB_PREVIEW = document.querySelector('#tb-preview');
 export const TB_EXPORT = document.querySelector('#tb-export');
-
-export var uidSeq = 0;
-export function nextId(base) { uidSeq += 1; return base + '-u' + uidSeq; }
 
 export function mkEl(tag, cls, txt) {
   var e = document.createElement(tag);

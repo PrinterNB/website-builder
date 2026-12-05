@@ -60,8 +60,6 @@ export var TYPE_LABELS = {
   custom_html: 'Custom HTML', social_links: 'Social links', contact_card: 'Contact card'
 };
 
-export function typeNameLabel(t) { return typeLabel(t); }
-
 /* Fallback type list -- used only until/if /api/schema loads. The schema is
    the single source of truth for the type list; these constants just keep the
    editor working when the server is unreachable. */

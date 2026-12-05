@@ -5,6 +5,7 @@ import { getJson, postJson } from './api.js';
 import { renderCards } from './cards.js';
 import { renderSidebar } from './sidebar.js';
 import { refreshPageOptions } from './pages.js';
+import { doExport } from './export.js';
 import * as bridge from '../canvas/bridge.js';
 import * as controller from '../canvas/controller.js';
 
@@ -101,10 +102,9 @@ export function initChrome() {
   if (TB_REDO) TB_REDO.addEventListener('click', function () { controller.redo(); });
   if (TB_PREVIEW) TB_PREVIEW.addEventListener('click', function () { setPresenting(!presenting); });
   if (TB_EXPORT) {
-    TB_EXPORT.addEventListener('click', async function () {
+    TB_EXPORT.addEventListener('click', function () {
       showTab('settings');
-      var ex = await import('./export.js');
-      ex.doExport();
+      doExport();
     });
   }
 

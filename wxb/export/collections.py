@@ -8,6 +8,7 @@ For a collection `posts` with an item-template page and 12 PUBLISHED items:
     posts/tag/<tag>/index.html        one listing per tag
     posts/feed.xml                      RSS 2.0, only when site.url is set
     search.json                         at the site root: every page + item
+    search.js                           the same root: the vanilla search widget
 
 DRAFTS ARE NEVER EXPORTED. That is the whole point of this module's filter: a
 draft still lives in project.json and in every .wxb bundle (a bundle is a
@@ -155,7 +156,88 @@ def collection_files(model):
             out.append(("%s/feed.xml" % key, feed))
     if search:
         out.append(("search.json", search_json(search)))
+        out.append(("search.js", search_js()))
     return out
+
+
+SEARCH_JS = """/* wxb static search -- pairs with search.json at the site root. No deps.
+ *
+ * Usage:
+ *   <input data-wxb-search placeholder="Search">   <- any input is auto-bound
+ *   <div data-wxb-search-results></div>            <- optional results host
+ *   <script src="search.js"></script>
+ *
+ * Or drive it yourself:  wxbSearch("query") -> [{title, url, score}]
+ * Fetches search.json once, lazily, on the first query.
+ */
+(function () {
+  var rows = null;
+  function load() {
+    return rows || (rows = fetch('search.json').then(function (r) { return r.json(); }));
+  }
+  function tokens(q) {
+    return String(q || '').toLowerCase().split(/\\s+/).filter(Boolean);
+  }
+  function count(hay, needle) {
+    var n = 0, at = 0;
+    while ((at = hay.indexOf(needle, at)) >= 0) { n += 1; at += needle.length; }
+    return n;
+  }
+  window.wxbSearch = function (q) {
+    var ts = tokens(q);
+    if (!ts.length) return [];
+    return (rows || []).map(function (row) {
+      var t = String(row.title || '').toLowerCase();
+      var x = String(row.text || '').toLowerCase();
+      var score = 0;
+      for (var i = 0; i < ts.length; i++) {
+        /* every token must match somewhere; a title hit weighs more */
+        if (t.indexOf(ts[i]) < 0 && x.indexOf(ts[i]) < 0) { score = 0; break; }
+        score += count(t, ts[i]) * 3 + count(x, ts[i]);
+      }
+      return { title: row.title, url: row.url, score: score };
+    }).filter(function (r) { return r.score > 0; })
+      .sort(function (a, b) { return b.score - a.score || (a.url < b.url ? -1 : 1); });
+  };
+  function paint(host, results, q) {
+    if (!host) return;
+    host.innerHTML = '';
+    if (!q) return;
+    if (!results.length) { host.textContent = 'No matches for “' + q + '”'; return; }
+    var ul = document.createElement('ul');
+    results.forEach(function (r) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.href = r.url; a.textContent = r.title;
+      li.appendChild(a); ul.appendChild(li);
+    });
+    host.appendChild(ul);
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var inputs = document.querySelectorAll('[data-wxb-search]');
+    if (!inputs.length) return;
+    var host = document.querySelector('[data-wxb-search-results]');
+    for (var i = 0; i < inputs.length; i++) {
+      (function (input) {
+        input.addEventListener('input', function () {
+          var q = input.value;
+          load().then(function (data) {
+            rows = data;
+            paint(host, window.wxbSearch(q), q);
+          });
+        });
+      })(inputs[i]);
+    }
+  });
+})();
+"""
+
+
+def search_js():
+    """The vanilla search widget, emitted once next to search.json (only when
+    the model actually has collections). Bytes are fixed, so re-exports stay
+    identical."""
+    return SEARCH_JS.encode("utf-8")
 
 
 def _all_tags(model, key, items):
