@@ -20,6 +20,45 @@ def _field_dict(f):
     }
 
 
+def collection_field_summary():
+    """The client-facing collections vocabulary: the field kinds a collection
+    may declare, and the conventional roles (slug/date/draft/title/body/hero/
+    tags) the exporter and the collection blocks look for.
+
+    Byte-stable and model-independent on purpose -- the client caches this
+    payload, so it describes the FEATURE, not this project's collections. The
+    project's own collections come from GET /api/project."""
+    from .. import collections as C
+    from ..registry.validate import COLLECTION_KINDS
+    kinds = [{"key": k, "label": _KIND_LABELS.get(k, k.title())} for k in COLLECTION_KINDS]
+    return {
+        "field_kinds": kinds,
+        "roles": {
+            "title": {"conventional_names": list(C._TITLE_NAMES),
+                      "kinds": ["text", "richtext"]},
+            "body": {"conventional_names": ["body", "content", "text"],
+                     "kinds": ["richtext", "textarea", "text"]},
+            "hero": {"conventional_names": ["hero", "image", "cover"], "kinds": ["asset"]},
+            "tags": {"conventional_names": list(C._TAG_NAMES), "kinds": ["strings"]},
+            "date": {"conventional_names": ["date", "published", "created"],
+                     "kinds": ["date"]},
+            "slug": {"conventional_names": ["slug"], "kinds": None},
+            "draft": {"conventional_names": ["draft"], "kinds": None},
+        },
+        "export": {"item_path": "<collection>/<slug>/index.html",
+                   "listing": "<collection>/index.html",
+                   "tag_path": "<collection>/tag/<tag>/index.html",
+                   "feed": "<collection>/feed.xml",
+                   "search": "search.json",
+                   "drafts_exported": False},
+    }
+
+
+_KIND_LABELS = {"text": "Short text", "richtext": "Rich text", "textarea": "Paragraph",
+                "asset": "Image", "strings": "List of strings", "date": "Date",
+                "bool": "Yes/No", "number": "Number", "url": "Link"}
+
+
 def build_schema():
     _ensure_loaded()
     from ..templates import library
@@ -45,7 +84,9 @@ def build_schema():
             "presets": library.PRESETS,
             "templates": library.FULL_PAGE_TEMPLATES,
             "theme_presets": library.THEME_PRESETS,
-            "swatches": library.SWATCHES}
+            "swatches": library.SWATCHES,
+            "collections": {"enabled": True,
+                            "summary": collection_field_summary()}}
 
 
 def schema_json():

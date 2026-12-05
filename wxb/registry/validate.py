@@ -20,7 +20,8 @@ _PARENT_RULES = {
 }
 
 
-def _validate_children(node, t, where, asset_names, errors, parent_type, depth):
+def _validate_children(node, t, where, asset_names, errors, parent_type, depth,
+                       coll_names=()):
     """Recursive validation for container blocks: child_kinds, placement and
     the depth cap (a hand-corrupted file must not cause RecursionError)."""
     kids = node.get("children")
@@ -34,10 +35,12 @@ def _validate_children(node, t, where, asset_names, errors, parent_type, depth):
         for ki, k in enumerate(kids):
             if not isinstance(k, dict) or k.get("type") != "column":
                 errors.append('columns %s child #%d must be a column block' % (where, ki + 1))
-    _validate_blocks(kids, where, asset_names, errors, parent_type=t, depth=depth + 1)
+    _validate_blocks(kids, where, asset_names, errors, parent_type=t, depth=depth + 1,
+                     coll_names=coll_names)
 
 
-def _validate_blocks(blocks, where, asset_names, errors, parent_type=None, depth=0):
+def _validate_blocks(blocks, where, asset_names, errors, parent_type=None, depth=0,
+                     coll_names=()):
     from . import get as _get_spec
     for bi, b in enumerate(blocks or []):
         if not isinstance(b, dict):
@@ -51,7 +54,7 @@ def _validate_blocks(blocks, where, asset_names, errors, parent_type=None, depth
                 allowed_s = "the page root" if allowed == (None,) else " / ".join(
                     "a %s" % a for a in allowed if a)
                 errors.append("%s (%s) can only sit in %s" % (bwhere, t, allowed_s))
-            _validate_children(b, t, bwhere, asset_names, errors, t, depth)
+            _validate_children(b, t, bwhere, asset_names, errors, t, depth, coll_names)
 
 
 def _view(b):
@@ -82,11 +85,15 @@ def validate_button(b, where, errors):
         errors.append('%s anchor must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)' % (where, anchor))
 
 
-def validate_block(b, where, asset_names, errors):
+def validate_block(b, where, asset_names, errors, coll_names=()):
     """Per-block validation shared by page blocks and design blocks. Strict
     where the schema pins a value (a bad value is rejected at POST time);
     lenient elsewhere because the renderers chip/clamp anyway -- hand-edited
-    project.json must still never crash."""
+    project.json must still never crash.
+
+    `coll_names` is the set of declared collection keys; a collection block
+    pointing at one that does not exist is rejected, because there is nothing
+    for it to render and the failure would otherwise be a silent chip."""
     if not isinstance(b, dict):
         errors.append("%s must be an object" % where)
         return
@@ -138,7 +145,201 @@ def validate_block(b, where, asset_names, errors):
         name = f.get("name")
         if not isinstance(name, str) or not const.PAGE_KEY_RE.match(name):
             errors.append('%s.name must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)' % (where, name))
+    elif t == "form":
+        _validate_form(f, where, errors)
+    elif t in ("collection_list", "collection_item"):
+        _validate_collection_block(t, f, where, errors, coll_names)
     # unknown block types stay unvalidated on purpose: they render as visible chips
+
+
+def _validate_collection_block(t, f, where, errors, coll_names):
+    """A collection block must name a collection that exists. An EMPTY key is
+    allowed on collection_item (it means "the page's own collection"), and
+    allowed on collection_list only when the model declares no collections at
+    all -- otherwise a typo would ship a page of chips instead of an error."""
+    key = f.get("collection")
+    if key is None or key == "":
+        if t == "collection_list" and coll_names:
+            errors.append("%s needs a collection: the model declares %s"
+                          % (where, ", ".join(sorted(coll_names))))
+        return
+    if not isinstance(key, str) or not const.PAGE_KEY_RE.match(key):
+        errors.append('%s.collection must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)'
+                      % (where, key))
+    elif coll_names and key not in coll_names:
+        errors.append("%s references an unknown collection %r (declared: %s)"
+                      % (where, key, ", ".join(sorted(coll_names)) or "none"))
+    sort = f.get("sort")
+    if sort is not None and sort not in ("date", "title"):
+        errors.append("%s.sort must be date|title (got: %r)" % (where, sort))
+    layout = f.get("layout")
+    if layout is not None and layout not in ("list", "grid"):
+        errors.append("%s.layout must be list|grid (got: %r)" % (where, layout))
+    limit = f.get("limit")
+    if limit is not None and limit != "":
+        try:
+            n = int(limit)
+        except (TypeError, ValueError):
+            errors.append("%s.limit must be a whole number (got: %r)" % (where, limit))
+        else:
+            if not 0 <= n <= 200:
+                errors.append("%s.limit must be 0-200 (got: %r)" % (where, limit))
+
+
+def _validate_form(f, where, errors):
+    """A form is only as good as its delivery settings: a bad mode, or an
+    endpoint/mailto mode with nowhere to send, is rejected at POST time rather
+    than shipping a <form> that silently drops every submission."""
+    modes = const.FORM_MODES
+    mode = f.get("mode")
+    if mode is None:
+        mode = "netlify"  # the default; the renderer clamps to it too
+    if mode not in modes:
+        errors.append('%s.mode must be %s (got: %r)' % (where, "|".join(modes), mode))
+        return
+    endpoint = f.get("endpoint")
+    endpoint = endpoint.strip() if isinstance(endpoint, str) else ""
+    if mode == "endpoint":
+        if safe_url(endpoint) is None:
+            errors.append('%s needs an http(s) endpoint URL when mode is "endpoint" '
+                          '(got: %r)' % (where, f.get("endpoint")))
+    elif mode == "mailto":
+        if not endpoint or "@" not in endpoint or " " in endpoint:
+            errors.append('%s needs an email address in "endpoint" when mode is '
+                          '"mailto" (got: %r)' % (where, f.get("endpoint")))
+    method = f.get("method")
+    if method is not None and method not in const.FORM_METHODS:
+        errors.append('%s.method must be %s (got: %r)'
+                      % (where, "|".join(const.FORM_METHODS), method))
+    rows = f.get("fields")
+    if rows is not None:
+        if not isinstance(rows, list):
+            errors.append("%s.fields must be a list" % where)
+        else:
+            seen = set()
+            for i, r in enumerate(rows):
+                if not isinstance(r, dict):
+                    errors.append("%s.fields[%d] must be an object" % (where, i + 1))
+                    continue
+                key = r.get("key")
+                if not isinstance(key, str) or not const.FIELD_KEY_RE.match(key):
+                    errors.append('%s.fields[%d].key must match ^[a-z][a-z0-9_-]{0,31}$ '
+                                  '(got: %r)' % (where, i + 1, key))
+                elif key in seen:
+                    errors.append("duplicate form field key: %r" % key)
+                else:
+                    seen.add(key)
+
+
+COLLECTION_KINDS = ("text", "richtext", "textarea", "asset", "strings", "date",
+                    "bool", "number", "url")
+
+
+def _validate_page_binding(p, where, coll_names, errors):
+    """page["collection"] / page["template"]: the item-template binding. A page
+    bound to a collection that does not exist would export nothing at all, so
+    that is an error; "template" without a collection is pointless but not
+    fatal (the page just exports as a normal page with unresolved refs)."""
+    coll = p.get("collection")
+    if coll is not None and coll != "":
+        if not isinstance(coll, str) or not const.PAGE_KEY_RE.match(coll):
+            errors.append('%s.collection must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)'
+                          % (where, coll))
+        elif coll_names and coll not in coll_names:
+            errors.append('%s references an unknown collection %r (declared: %s)'
+                          % (where, coll, ", ".join(sorted(coll_names)) or "none"))
+    tpl = p.get("template")
+    if tpl is not None and not isinstance(tpl, bool):
+        errors.append("%s.template must be true or false (got: %r)" % (where, tpl))
+
+
+def _validate_collections(m, errors):
+    """Validate model["collections"] and model["items"], and return the declared
+    keys (so block-level validation can reject a reference to one that does not
+    exist). Absent = tolerated: a site with no collections is the normal case."""
+    from .. import collections as C
+    colls = m.get("collections")
+    if colls is None:
+        colls = []
+    if not isinstance(colls, list):
+        errors.append("collections must be a list")
+        return set()
+    keys = set()
+    for i, c in enumerate(colls):
+        where = "collections[%d]" % i
+        if not isinstance(c, dict):
+            errors.append("%s must be an object" % where)
+            continue
+        key = c.get("key")
+        if not isinstance(key, str) or not const.PAGE_KEY_RE.match(key):
+            errors.append('%s.key must match ^[a-z][a-z0-9-]{0,31}$ (got: %r)'
+                          % (where, key))
+        elif key in keys:
+            errors.append("duplicate collection key: %s" % key)
+        else:
+            keys.add(key)
+        fields = c.get("fields")
+        if fields is not None:
+            if not isinstance(fields, list):
+                errors.append("%s.fields must be a list" % where)
+            else:
+                seen = set()
+                for fi, f in enumerate(fields):
+                    if not isinstance(f, dict):
+                        errors.append("%s.fields[%d] must be an object" % (where, fi + 1))
+                        continue
+                    fk = f.get("key")
+                    if not isinstance(fk, str) or not const.FIELD_KEY_RE.match(fk):
+                        errors.append('%s.fields[%d].key must match '
+                                      '^[a-z][a-z0-9_-]{0,31}$ (got: %r)'
+                                      % (where, fi + 1, fk))
+                    elif fk in seen:
+                        errors.append("duplicate field key in collection %r: %s"
+                                      % (key, fk))
+                    else:
+                        seen.add(fk)
+                    kind = f.get("kind")
+                    if kind is not None and kind not in COLLECTION_KINDS:
+                        errors.append("%s.fields[%d].kind must be one of %s (got: %r)"
+                                      % (where, fi + 1, "|".join(COLLECTION_KINDS), kind))
+    # role fields must name a declared field, or the convention silently misses
+    for c in colls:
+        if not isinstance(c, dict):
+            continue
+        declared = {f.get("key") for f in C.fields_of(c)}
+        for role in ("slug_field", "date_field", "draft_field"):
+            name = c.get(role)
+            if name is not None and name != "" and name not in declared:
+                errors.append('collection %r: %s names a field that is not declared: %r'
+                              % (c.get("key"), role, name))
+
+    items = m.get("items")
+    if items is not None:
+        if not isinstance(items, dict):
+            errors.append("items must be an object keyed by collection key")
+        else:
+            for key, rows in sorted(items.items()):
+                if key not in keys:
+                    errors.append("items[%r] has no matching collection" % key)
+                if not isinstance(rows, list):
+                    errors.append("items[%r] must be a list" % key)
+                    continue
+                seen = set()
+                for ii, it in enumerate(rows):
+                    where = "items[%s][%d]" % (key, ii + 1)
+                    if not isinstance(it, dict):
+                        errors.append("%s must be an object" % where)
+                        continue
+                    iid = it.get("id")
+                    if iid is not None and (not isinstance(iid, str) or iid == ""):
+                        errors.append("%s.id must be a non-empty string" % where)
+                    elif iid is not None and iid in seen:
+                        errors.append("duplicate item id in %r: %s" % (key, iid))
+                    else:
+                        seen.add(iid)
+                    if "fields" in it and not isinstance(it["fields"], dict):
+                        errors.append("%s.fields must be an object" % where)
+    return keys
 
 
 def validate_model(m):
@@ -146,6 +347,7 @@ def validate_model(m):
     if not isinstance(m, dict):
         return ["root must be a JSON object"]
     asset_names = set(m.get("assets")) if isinstance(m.get("assets"), dict) else set()
+    coll_names = _validate_collections(m, errors)
 
     th = m.get("theme")
     if not isinstance(th, dict):
@@ -181,6 +383,7 @@ def validate_model(m):
                 errors.append("duplicate page key: %s" % key)
             else:
                 seen.add(key)
+            _validate_page_binding(p, where, coll_names, errors)
             if "blocks" in p and not isinstance(p["blocks"], list):
                 errors.append("%s.blocks must be a list" % where)
             else:
@@ -188,9 +391,11 @@ def validate_model(m):
                     bt = b.get("type") if isinstance(b, dict) else None
                     what = "button block" if bt in ("button", "image_button") else "block"
                     validate_block(b, "%s #%d in page \"%s\""
-                                   % (what, bi + 1, p.get("key") or "?"), asset_names, errors)
+                                   % (what, bi + 1, p.get("key") or "?"), asset_names,
+                                   errors, coll_names)
                 _validate_blocks(p.get("blocks") or [], "page \"%s\"" % (p.get("key") or "?"),
-                                 asset_names, errors, parent_type=None, depth=0)
+                                 asset_names, errors, parent_type=None, depth=0,
+                                 coll_names=coll_names)
             for field in ("header_override", "footer_override"):
                 ov = p.get(field)
                 if ov is not None:

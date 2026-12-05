@@ -82,9 +82,17 @@ def button_html(b, ctx):
 
 def render_node(node, ctx):
     """Dispatch one v2 node through its registry spec. Unknown/broken types
-    render as visible chips, never crash (renderer invariant)."""
+    render as visible chips, never crash (renderer invariant).
+
+    On an item-template page (ctx.item set) every `ref` binding is substituted
+    first -- see render/refs.py. The substitution happens here, once, so no
+    renderer has to know about collections."""
     if not isinstance(node, dict):
         return chip("unknown block")
+    if getattr(ctx, "item", None) is not None:
+        from .refs import has_refs, resolve_refs
+        if has_refs(node):
+            node = resolve_refs(node, ctx.item)
     t = node.get("type")
     spec = get(t)
     fn = spec.render if spec is not None else None

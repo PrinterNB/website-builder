@@ -1,4 +1,6 @@
-site/
-export/
+# Anchored to the repo root on purpose: an unanchored "export/" also matches
+# wxb/export/, which silently dropped new modules from git.
+/site/
+/export/
 __pycache__/
 *.pyc

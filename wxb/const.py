@@ -3,6 +3,7 @@
 import re
 
 PAGE_KEY_RE = re.compile(r"\A[a-z][a-z0-9-]{0,31}\Z")
+FIELD_KEY_RE = re.compile(r"\A[a-z][a-z0-9_-]{0,31}\Z")   # form/collection field keys
 ASSET_NAME_RE = re.compile(r"\A[A-Za-z0-9._-]{1,64}\Z")   # upload endpoint
 ASSET_KEY_RE = re.compile(r"\A[A-Za-z0-9._-]+\Z")         # project.json assets keys
 MD_LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)\s]*)\)")
@@ -17,6 +18,9 @@ YT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]{11}\Z")
 YT_PATH_RE = re.compile(r"\A/(?:embed|shorts|v|live)/([A-Za-z0-9_-]{11})\Z")
 VIMEO_PATH_RE = re.compile(r"\A/video/(\d{2,20})\Z")
 MAX_UPLOAD = 25 * 1024 * 1024
+
+FORM_MODES = ("netlify", "endpoint", "mailto")     # the form block's delivery
+FORM_METHODS = ("post", "get")
 
 FONTS = {
     "sans": 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',

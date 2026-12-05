@@ -17,6 +17,10 @@
   GET  /api/export/zip         same rendered set as a zip (stdlib zipfile)
   GET  /export-view            minimal HTML page linking every export/ file
   GET  /export/<relpath>       serves exactly one file from export/
+  GET  /api/bundle             the whole site as a .wxb zip (attachment)
+  POST /api/bundle?mode=       raw .wxb body -> validated, checksummed, atomic
+       replace|merge           swap-in (replace) or asset-append (merge)
+  POST /api/bundle/info        parse a .wxb manifest WITHOUT importing it
 """
 
 import json
@@ -24,9 +28,10 @@ import socketserver
 import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
-from .. import const, migrate, paths, security, store, text, upload
+from .. import collections, const, migrate, paths, security, store, text, upload
 from ..assets import library as assets
 from ..export import do_export, make_zip
+from ..export import bundle as bundle_mod
 from ..registry import validate
 from ..registry.schema import schema_json
 from ..render.blocks import render_node
@@ -162,6 +167,16 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "application/zip", make_zip(model),
                        {"Content-Disposition": 'attachment; filename="site.zip"'})
             return
+        if p == "/api/bundle":
+            model = store.load_model()
+            if not isinstance(model, dict):
+                self._not_found(p)
+                return
+            meta = model.get("meta") if isinstance(model.get("meta"), dict) else {}
+            name = bundle_mod.slug_for(meta.get("name")) + ".wxb"
+            self._send(200, "application/zip", bundle_mod.build_bundle(model),
+                       {"Content-Disposition": 'attachment; filename="%s"' % name})
+            return
         if p == "/export-view":
             self._send(200, "text/html; charset=utf-8", self.export_view_page())
             return
@@ -170,12 +185,28 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._not_found(p)
 
+    def _drain_body(self):
+        """Discard the request body before answering a rejected POST. Without
+        this the client is still writing when we close, and a large body (a
+        .wxb upload) turns a clean 403 into a broken pipe on their side."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except (TypeError, ValueError):
+            return
+        while n > 0:
+            chunk = self.rfile.read(min(n, 65536))
+            if not chunk:
+                return
+            n -= len(chunk)
+
     def _request_allowed(self):
         """Origin gate + CSRF gate for every mutating request."""
         if not security.origin_ok(self.headers.get("Origin")):
+            self._drain_body()
             self._send(403, "text/plain; charset=utf-8", "forbidden Origin")
             return False
         if not security.csrf_ok(self.headers):
+            self._drain_body()
             self._send(403, "text/plain; charset=utf-8", "missing or bad X-WXB-Token")
             return False
         return True
@@ -278,6 +309,9 @@ class Handler(BaseHTTPRequestHandler):
             new_rev = store.save_model(model)
             self._json({"ok": True, "rev": new_rev})
             return
+        if p == "/api/bundle" or p == "/api/bundle/info":
+            self.route_bundle(p)
+            return
         if p == "/api/export":
             model = store.load_model()
             if not isinstance(model, dict):
@@ -286,6 +320,29 @@ class Handler(BaseHTTPRequestHandler):
             self._json(do_export(model))
             return
         self._not_found(p)
+
+    def route_bundle(self, p):
+        """POST /api/bundle[?mode=replace|merge] and POST /api/bundle/info.
+        Raw zip body, the same no-multipart pattern as /api/upload. /info parses
+        the manifest and answers WITHOUT importing -- it powers the
+        "are you sure?" dialog, so it must never touch site/."""
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        mode = (q.get("mode") or ["replace"])[0]
+        data = self._read_body()
+        if len(data) > bundle_mod.MAX_BUNDLE:
+            self._json({"ok": False,
+                        "error": "bundle is too large (max %d MB)"
+                                 % (bundle_mod.MAX_BUNDLE // (1024 * 1024))}, 400)
+            return
+        try:
+            if p == "/api/bundle/info":
+                self._json(bundle_mod.bundle_info(data))
+                return
+            self._json(bundle_mod.import_bundle(data, mode=mode))
+        except bundle_mod.BundleError as e:
+            self._json({"ok": False, "error": str(e)}, 400)
+        except Exception as e:  # a failed import must never leave a 500 behind
+            self._json({"ok": False, "error": "import failed: %r" % e}, 400)
 
     def route_preview(self, tail, q):
         if tail in ("editor.css", "editor-runtime.js"):
@@ -330,7 +387,20 @@ class Handler(BaseHTTPRequestHandler):
             # base=export FORCES edit off even if ?edit is present: that is what
             # makes preview/export parity structurally guaranteed, not hopeful
             edit = ("edit" in q) and base != ""
-            doc = render_page(model, key, base, edit)
+            # ?item=<id> renders an item-template page against ONE collection
+            # item: /preview/blog-post.html?item=i_1&edit=1
+            page = next((p for p in model.get("pages", [])
+                         if isinstance(p, dict) and p.get("key") == key), None)
+            item, coll = None, None
+            item_id = (q.get("item") or [None])[0]
+            if item_id and isinstance(page, dict) and page.get("collection"):
+                coll = collections.get_collection(model, page["collection"])
+                item = next((it for it in collections.items_of(model, page["collection"])
+                             if it.get("id") == item_id), None)
+                if item is None:
+                    self._not_found(tail)
+                    return
+            doc = render_page(model, key, base, edit, item=item, collection=coll)
             self._send(200, "text/html; charset=utf-8", doc,
                        {"Content-Security-Policy": PREVIEW_SANDBOX})
             return

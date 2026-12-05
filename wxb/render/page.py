@@ -37,20 +37,24 @@ def _custom_code(model):
             str(cc.get("analytics_id") or ""))
 
 
-def _seo_head(model, page, key, ctx):
+def _seo_head(model, page, key, ctx, url_path=None):
     """Extra <head> lines for the EXPORT base only (base == "" AND site.url
     set): canonical link, page seo overrides, and (home page) a WebSite
     JSON-LD block. Empty list for preview or URL-less sites -- those pages
     must stay byte-identical to the pre-SEO renderer."""
     from ..export.seo import site_url
-    if ctx.base != "":
+    # Export bases only -- including the "../" chains a nested collection
+    # document renders with. Preview never gets a canonical.
+    if text.is_preview_base(ctx.base):
         return []
     url = site_url(model)
     if not url:
         return []
     out = []
-    fname = text.export_name(model, key)
-    url_path = fname[:-len("index.html")].rstrip("/") if fname.endswith("index.html") else fname
+    if url_path is None:
+        fname = text.export_name(model, key)
+        url_path = (fname[:-len("index.html")].rstrip("/")
+                    if fname.endswith("index.html") else fname)
     out.append('<link rel="canonical" href="%s">'
                % html_escape(url + "/" + url_path, quote=True))
     seo = page.get("seo") if isinstance(page.get("seo"), dict) else {}
@@ -67,6 +71,26 @@ def _seo_head(model, page, key, ctx):
         out.append('<script type="application/ld+json">%s</script>'
                    % html_escape(ld, quote=False))
     return out
+
+
+def _item_title(model, page, ctx):
+    """The item's title for <title>, or "" when there is no collection/item."""
+    from .. import collections as C
+    key = page.get("collection") if isinstance(page, dict) else None
+    if not key or ctx.item is None:
+        return ""
+    return C.item_title(model, key, ctx.item)
+
+
+def _item_url_path(model, page, ctx):
+    """The canonical URL path of an item page ("<posts>/<slug>"), or None for
+    an ordinary page -- which keeps _seo_head on its existing path."""
+    from .. import collections as C
+    key = page.get("collection") if isinstance(page, dict) else None
+    if not key or ctx.item is None:
+        return None
+    slug = C.item_slug(model, key, ctx.item)
+    return "%s/%s" % (key, slug)
 
 
 def _blocks_and_css(page, ctx):
@@ -132,14 +156,24 @@ def footer_html(footer, ctx):
     return "".join(out)
 
 
-def render_page(model, key, base, edit=False):
+def render_page(model, key, base, edit=False, item=None, collection=None,
+                doc_path=None):
     """Render page `key` as a full HTML document. base "" -> EXPORT-relative URLs;
     base "/preview/" -> preview URLs. Deterministic: preview?base=export and the
     exported file are byte-for-byte identical -- and callers MUST force edit=False
     whenever base is the export base (the preview route does), which is what makes
     the overlay structurally unable to leak into exports. `model` must be v2
-    (load_model migrates); v1-shaped nodes still render via the props fallback."""
-    ctx = RenderCtx(model, base, edit)
+    (load_model migrates); v1-shaped nodes still render via the props fallback.
+
+    `item` (a collection item) turns an item-template page into ONE item's
+    document: every `ref` binding resolves against it. The exporter calls this
+    once per published item; ordinary pages never pass it. `doc_path` is where
+    the document lands in the export, which is what a collection_list needs to
+    link to its siblings."""
+    if doc_path is None and base == "":
+        doc_path = text.export_name(model, key)
+    ctx = RenderCtx(model, base, edit, item=item, collection=collection,
+                    doc_path=doc_path)
     pages = [p for p in model.get("pages", []) if isinstance(p, dict)]
     page = next((p for p in pages if p.get("key") == key), None)
     if page is None:
@@ -159,15 +193,18 @@ def render_page(model, key, base, edit=False):
 
     cc_head, cc_body_end, _aid = _custom_code(model)
     seo = page.get("seo") if isinstance(page.get("seo"), dict) else {}
+    # An item page is titled by its ITEM, not by the template: "<post> — Site".
+    # The template's own title is the fallback (an item with no title field).
+    item_title = _item_title(model, page, ctx) if ctx.in_item else ""
     title = str(seo.get("title") or "").strip()
     if not title:
-        title = "%s — %s" % (str(page.get("title") or ""), name)
+        title = "%s — %s" % (item_title or str(page.get("title") or ""), name)
 
     head = ['<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
             "<title>%s</title>" % esc(title),
             '<link rel="stylesheet" href="%s">' % html_escape(base + "style.css", quote=True)]
-    head.extend(_seo_head(model, page, key, ctx))
+    head.extend(_seo_head(model, page, key, ctx, url_path=_item_url_path(model, page, ctx)))
     custom_css = "\n".join(css_out)
     if custom_css:
         # edit mode gives the <style> an id so wb:patch-main can swap it in place

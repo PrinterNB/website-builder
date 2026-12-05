@@ -99,6 +99,69 @@ def _scan_model(model):
     return uses, tablet, mobile
 
 
+# Block types whose stylesheet rules are emitted ONLY when the model actually
+# uses them (same idea as the containers above): a site without a form must not
+# pay for form CSS, and style.css stays byte-stable for existing fixtures.
+_FEATURE_TYPES = ("form", "collection_list", "collection_item")
+
+_FEATURE_CSS = {
+    "form": [
+        ".wb-form{margin:1.2em 0;max-width:34em}",
+        ".wb-form-field{margin:0 0 .9em}",
+        ".wb-form-label{display:block;font-weight:600;font-size:.95em;margin-bottom:.25em}",
+        ".wb-form-input{display:block;width:100%;padding:9px 11px;font:inherit;color:inherit"
+        ";background:#fff;border:1px solid #b9bfc9;border-radius:6px}",
+        ".wb-form-input:focus{outline:2px solid var(--accent);outline-offset:1px}",
+        ".wb-form-textarea{resize:vertical;min-height:7em}",
+        ".wb-form-check{display:flex;align-items:center;gap:.5em;font-weight:400}",
+        ".wb-form-check .wb-form-input{display:inline-block;width:auto}",
+        ".wb-form-submit{margin-top:.4em;border:0;cursor:pointer}",
+    ],
+    "collection_list": [
+        ".wb-coll{margin:1.2em 0}",
+        ".wb-coll-item{display:block;text-decoration:none;margin:0 0 .8em;"
+        "padding:12px 14px;border:1px solid rgba(0,0,0,.12);border-radius:8px}",
+        ".wb-coll-item:hover{border-color:var(--accent)}",
+        ".wb-coll-grid{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}",
+        ".wb-coll-title{display:block;font-weight:600}",
+        ".wb-coll-meta{display:block;font-size:.85em;opacity:.8;margin-top:.2em}",
+        ".wb-coll-date{margin-right:.6em}",
+        ".wb-coll-tags{display:inline-flex;flex-wrap:wrap;gap:6px}",
+        ".wb-coll-tag{border:1px solid rgba(0,0,0,.18);border-radius:999px;"
+        "padding:1px 8px}",
+        ".wb-coll-pager{display:flex;justify-content:space-between;gap:12px;"
+        "margin-top:1em}",
+    ],
+    "collection_item": [
+        ".wb-coll-item-page{margin:1.2em 0}",
+        ".wb-coll-hero{display:block;width:100%;max-height:420px;object-fit:cover;"
+        "border-radius:10px;margin-bottom:1em}",
+        ".wb-coll-body{margin-top:.8em}",
+    ],
+}
+
+
+def _scan_features(model):
+    """Which optional-CSS block types the model uses. Walks page block trees
+    only -- designs are never rendered, so their blocks cannot need CSS."""
+    found = set()
+
+    def walk(nodes, depth):
+        if not isinstance(nodes, list) or depth > _MAX_WALK_DEPTH:
+            return
+        for n in nodes:
+            if not isinstance(n, dict):
+                continue
+            if n.get("type") in _FEATURE_TYPES:
+                found.add(n.get("type"))
+            walk(n.get("children"), depth + 1)
+
+    for pg in model.get("pages", []):
+        if isinstance(pg, dict):
+            walk(pg.get("blocks"), 0)
+    return found
+
+
 _CONTAINER_CSS = [
     ".wb-section{padding:30px 22px;margin:1.4em 0}",
     ".wb-container{margin:0 auto}",
@@ -187,6 +250,10 @@ def gen_css(model):
     # structural containers + responsive overrides: emitted ONLY when the model
     # actually uses them, so style.css stays byte-stable for simpler sites
     uses, tablet_over, mobile_over = _scan_model(model)
+    features = _scan_features(model)
+    for feature in _FEATURE_TYPES:          # tuple order: the CSS is deterministic
+        if feature in features:
+            parts.extend(_FEATURE_CSS[feature])
     if uses:
         parts.extend(_CONTAINER_CSS)
         parts.append("@media (max-width:768px){.wb-columns-3,.wb-columns-4{grid-template-columns:repeat(2,1fr)}}")

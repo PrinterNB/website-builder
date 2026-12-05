@@ -73,7 +73,7 @@ def rev_path():
 
 
 def history_dir():
-    return paths.SITE / ".history"
+    return paths.HISTORY
 
 
 def read_rev():

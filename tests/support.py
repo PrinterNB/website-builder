@@ -47,7 +47,7 @@ paths_mod = paths        # SITE / ASSETS_DIR / PROJECT_PATH / EXPORT_DIR
 blocks_mod = blocks_mod  # r_heading & friends (renderer patch target)
 consts = const           # MAX_UPLOAD and friends
 
-PATH_ATTRS = ("SITE", "ASSETS_DIR", "PROJECT_PATH", "UI_DIR", "EXPORT_DIR")
+PATH_ATTRS = ("SITE", "ASSETS_DIR", "PROJECT_PATH", "HISTORY", "UI_DIR", "EXPORT_DIR")
 
 FIXTURES = ("demo.json", "kitchen-sink.json")
 
@@ -121,6 +121,7 @@ class Sandbox(unittest.TestCase):
         paths.SITE = site
         paths.ASSETS_DIR = site / "assets"
         paths.PROJECT_PATH = site / "project.json"
+        paths.HISTORY = site / ".history"
         paths.EXPORT_DIR = Path(self._tmp) / "export"
         invalidate_cache()
 

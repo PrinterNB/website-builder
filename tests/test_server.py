@@ -156,7 +156,7 @@ class SchemaTests(support.ServerCase):
         self.assertEqual(status, 200)
         j = json.loads(body)
         self.assertEqual(j["model_version"], 2)
-        self.assertEqual(len(j["types"]), 20)  # 16 blocks + 4 containers
+        self.assertEqual(len(j["types"]), 23)  # 16 blocks + 4 containers + form + 2 collections
 
     def test_schema_is_byte_stable_over_http(self):
         self.install("demo.json")

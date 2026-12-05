@@ -56,16 +56,28 @@ def export_name(model, key):
     return key + ".html"
 
 
+def is_preview_base(base):
+    """True for the preview base ("/preview/"), False for every EXPORT base.
+
+    An export base is relative: "" at the site root, "../" for a document one
+    folder down (a collection listing), "../../" for an item page. Only the
+    preview base is absolute, and only it keeps the <key>.html URL shape --
+    exports go through export_name so home is always index.html."""
+    return str(base or "").startswith("/")
+
+
 def page_href(key, base, model=None):
-    """Internal link target. base "" (export): home page lands on index.html,
-    other pages through export_name (dirs style gives "<slug>/index.html").
+    """Internal link target. Export base ("" or a "../" chain): home page lands
+    on index.html, other pages through export_name (dirs style gives
+    "<slug>/index.html"), prefixed by however deep this document is.
     base "/preview/" (preview): every key keeps its own <key>.html URL."""
-    if base == "":
+    if not is_preview_base(base):
+        prefix = str(base or "")
         if key == "home":
-            return "index.html"
+            return prefix + "index.html"
         if model is not None:
-            return export_name(model, key)
-        return key + ".html"
+            return prefix + export_name(model, key)
+        return prefix + key + ".html"
     return base + key + ".html"
 
 
@@ -86,9 +98,9 @@ def anchored_href(key, base, anchor, model=None):
     href = page_href(key, base, model)
     if not anchor:
         return href
-    if base == "":
-        return href + "#" + anchor
-    return href + "?v=%d#%s" % (cache_stamp(), anchor)
+    if is_preview_base(base):
+        return href + "?v=%d#%s" % (cache_stamp(), anchor)
+    return href + "#" + anchor
 
 
 def page_keys(model):

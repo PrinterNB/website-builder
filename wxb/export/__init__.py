@@ -8,9 +8,11 @@ import io
 import shutil
 import zipfile
 
+from wxb import collections as C
 from wxb import const, paths, text
 from wxb.render.page import render_page
 from wxb.render.css import gen_css
+from wxb.export.collections import collection_files
 from wxb.export.seo import seo_files
 
 asset_on_disk = text.asset_on_disk
@@ -19,10 +21,17 @@ asset_on_disk = text.asset_on_disk
 def build_export_map(model):
     """[(relative name, bytes)] -- THE RENDERED SET. One renderer for both
     destinations: POST /api/export writes exactly these, GET /api/export/zip zips
-    exactly these."""
+    exactly these.
+
+    Item-template pages are NOT written as themselves: the collection fan-out
+    turns each one into a document per published item (see
+    wxb/export/collections.py). A model with no collections produces exactly
+    the same list it always did."""
     out = []
     for p in model.get("pages", []):
         if not isinstance(p, dict):
+            continue
+        if C.is_template_page(p):
             continue
         key = str(p.get("key") or "")
         if not const.PAGE_KEY_RE.match(key):
@@ -33,12 +42,15 @@ def build_export_map(model):
     for name in sorted(referenced_assets(model)):
         if asset_on_disk(name):
             out.append(("assets/" + name, (paths.ASSETS_DIR / name).read_bytes()))
+    out.extend(collection_files(model))
     out.extend(seo_files(model))
     return out
 
 
 def referenced_assets(model):
-    """Asset names referenced by some block (plus header logo -- stated deviation)."""
+    """Asset names referenced by some block (plus header logo -- stated
+    deviation, plus every collection item's asset-kind field: an item page's
+    hero image is referenced from model.items, not from a block)."""
     names = set()
     for p in model.get("pages", []):
         if not isinstance(p, dict):
@@ -62,6 +74,14 @@ def referenced_assets(model):
     for top in (model.get("header"), model.get("footer")):
         if isinstance(top, dict) and top.get("logo_asset"):
             names.add(str(top["logo_asset"]))
+    for coll in C.collections_of(model):
+        asset_keys = [f.get("key") for f in C.fields_of(coll)
+                      if f.get("kind") == "asset"]
+        for item in C.items_of(model, coll.get("key")):
+            for k in asset_keys:
+                v = (item.get("fields") or {}).get(k)
+                if isinstance(v, str) and v:
+                    names.add(v)
     return names
 
 

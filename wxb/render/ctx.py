@@ -1,8 +1,11 @@
 """RenderCtx: request-scoped render parameters.
 
-Deliberately tiny in Phase 1: model + base. The edit flag, url_style and CMS
-item land here in Phases 2/5 -- renderers already receive ctx, never raw
-globals, so those additions touch one constructor.
+Deliberately tiny: model + base + edit, plus the CMS item (Phase 5). Renderers
+receive ctx, never raw globals, so adding a parameter touches one constructor.
+
+`item` is a collection item -- {"id": ..., "fields": {...}} -- set only when
+rendering an item-template page. `collection` is the collection it belongs to,
+so a `collection_item` block can read its conventions without a lookup.
 """
 
 from .. import text
@@ -11,11 +14,24 @@ MAX_DEPTH = 12
 
 
 class RenderCtx:
-    def __init__(self, model, base, edit=False):
+    def __init__(self, model, base, edit=False, item=None, collection=None,
+                 doc_path=None):
         self.model = model if isinstance(model, dict) else {}
         self.base = base
         self.edit = bool(edit)
         self.depth = 0
+        # Where THIS document lands in the export ("posts/hello/index.html").
+        # A collection_list needs it to link to sibling item pages with the
+        # right number of "../". None -> the page's own export name.
+        self.doc_path = doc_path
+        # The CMS item this document is rendering, or None for an ordinary page.
+        self.item = item if isinstance(item, dict) else None
+        self.collection = collection if isinstance(collection, dict) else None
+
+    @property
+    def in_item(self):
+        """True while rendering a collection item template."""
+        return self.item is not None
 
     def page_keys(self):
         return text.page_keys(self.model)

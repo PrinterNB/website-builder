@@ -35,6 +35,19 @@ _DEFAULT_PROPS = {
     "list": {"ordered": False, "items": ["First", "Second", "Third"]},
     "video": {"url": "https://www.youtube.com/watch?v=REPLACE_ME", "title": "Video"},
     "anchor": {"name": "section"},
+    "form": {"fields": [{"key": "name", "label": "Name", "type": "text",
+                         "required": True, "options": []},
+                        {"key": "email", "label": "Email", "type": "email",
+                         "required": True, "options": []},
+                        {"key": "message", "label": "Message", "type": "textarea",
+                         "required": True, "options": []}],
+             "mode": "netlify", "endpoint": "", "method": "post",
+             "form_name": "contact", "submit_label": "Send",
+             "success_message": "Thanks — your message is on its way."},
+    "collection_list": {"collection": "__firstCollection", "sort": "date",
+                        "limit": 0, "paginate": False, "layout": "list",
+                        "date_format": "medium"},
+    "collection_item": {"collection": "", "date_format": "medium"},
 }
 
 
@@ -45,6 +58,15 @@ def _first_page_key(model):
             if isinstance(p, dict) and isinstance(p.get("key"), str) and p["key"]:
                 return p["key"]
     return "home"
+
+
+def _first_collection(model):
+    colls = (model or {}).get("collections")
+    if isinstance(colls, list):
+        for c in colls:
+            if isinstance(c, dict) and isinstance(c.get("key"), str) and c["key"]:
+                return c["key"]
+    return ""
 
 
 def _asset_names(model, n):
@@ -69,6 +91,8 @@ def _resolve(value, model):
             return _asset_names(model, 3)
         if value == "__now":
             return iso_now()
+        if value == "__firstCollection":
+            return _first_collection(model)
         # sentinels may also be embedded inside longer strings (paragraph text)
         out = value
         if "__firstPageKey" in out:

@@ -14,6 +14,8 @@ EXPECTED_TYPES = {
     "gallery", "box", "list", "video", "anchor",
     # Phase 3 structural containers
     "section", "container", "columns", "column",
+    # Phase 5
+    "form", "collection_list", "collection_item",
 }
 
 
@@ -61,6 +63,9 @@ class RegistryCompletenessTests(support.Sandbox):
             "social_links": "Social links", "contact_card": "Contact card",
             "section": "Section", "container": "Container",
             "columns": "Columns", "column": "Column",
+            # Phase 5
+            "form": "Form", "collection_list": "Collection list",
+            "collection_item": "Collection item",
         }
         schema = support.build_schema()
         for t in schema["types"]:

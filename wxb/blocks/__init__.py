@@ -7,3 +7,5 @@ the pre-split builder; fields=() everywhere -- FieldSpecs land in Phase 3.
 """
 
 from . import text, media, layout, action, connect, embed, structure  # noqa: F401
+from . import form  # noqa: F401  (Phase 5: the static <form> block)
+from . import collections  # noqa: F401  (Phase 5: collection_list/item)
