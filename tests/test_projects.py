@@ -33,9 +33,10 @@ class OpenProjectTests(_ProjectsCase):
         self.assertTrue(ok, detail)
         self.assertEqual(str(paths.SITE), str(target))
         self.assertTrue(paths.PROJECT_PATH.is_file(), "seed did not run")
+        # a NEW project starts from scratch: one empty home page, not the demo
         model = support.load_model()
-        self.assertIsInstance(model, dict)
-        self.assertIn("pages", model)
+        self.assertEqual([p["key"] for p in model["pages"]], ["home"])
+        self.assertEqual(model["pages"][0]["blocks"], [])
 
     def test_open_existing_folder_keeps_its_model(self):
         target = Path(self._tmp) / "existing"

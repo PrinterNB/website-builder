@@ -17,7 +17,7 @@ CSS + images: it runs on any static host, or straight off your disk.
 `--site DIR` (or `WXB_SITE=DIR`) relocates everything project-shaped —
 `project.json`, `assets/`, history, the export — while the editor UI stays
 with the package. A site is a folder you can git-init, back up and hand around.
-First run seeds a two-page demo project; "Reset to blank project" clears it.
+First run seeds a blank site — one home page plus the header and footer, nothing else.
 
 ### Switching projects from the editor
 
@@ -25,7 +25,7 @@ The **Projects** button (top-left) opens a dialog with your recent project
 folders, **Open project…** / **New project…** (both raise the native macOS
 Finder folder picker via the server — the browser can't open one itself), and
 a manual absolute-path field for other operating systems. Picking a folder
-repoints the running server at it (seeding a demo project on first run, same
+repoints the running server at it (a new folder starts as one blank page, same
 as `--site`) and reloads the editor onto it. Unsaved edits ask before they're
 dropped. The recent list lives in `~/.wxb/recent.json` — user-level, never in
 the repo.

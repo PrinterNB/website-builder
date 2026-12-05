@@ -99,7 +99,7 @@ async function buildModal() {
   var newBtn = mkEl('button', 'tb-btn');
   newBtn.type = 'button';
   newBtn.textContent = 'New project…';
-  newBtn.title = 'Choose an (empty) folder in Finder — it gets seeded on first run';
+  newBtn.title = 'Choose a folder in Finder — a new site starts as one blank page';
   newBtn.addEventListener('click', function () { pickAndOpen('New project'); });
   var closeBtn = mkEl('button', 'tb-btn');
   closeBtn.type = 'button';

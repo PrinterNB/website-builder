@@ -29,14 +29,18 @@ class StoreTests(support.Sandbox):
         support.paths_mod.PROJECT_PATH.write_text("{not json", encoding="utf-8")
         self.assertIsNone(support.load_model())
 
-    def test_seed_creates_valid_demo(self):
+    def test_seed_creates_valid_blank_site(self):
         support.ensure_seed()
         self.assertTrue(support.paths_mod.PROJECT_PATH.is_file())
         model = support.load_model()
         self.assertIsInstance(model, dict)
         self.assertEqual(support.validate_model(model), [])
-        for name in ("demo-photo.png", "demo-portrait.png", "demo-square.png"):
-            self.assertTrue((support.paths_mod.ASSETS_DIR / name).is_file(), name)
+        # a new site starts BLANK: one empty home page + header/footer only
+        self.assertEqual([p["key"] for p in model["pages"]], ["home"])
+        self.assertEqual(model["pages"][0]["blocks"], [])
+        self.assertIsInstance(model.get("header"), dict)
+        self.assertEqual(list(support.paths_mod.ASSETS_DIR.iterdir()), [],
+                         "seeding must not write demo PNGs anymore")
         # seeding is idempotent: a second run must not clobber the project
         support.paths_mod.PROJECT_PATH.write_text("KEEP", encoding="utf-8")
         support.ensure_seed()

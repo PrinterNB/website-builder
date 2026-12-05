@@ -1,4 +1,7 @@
-"""First-run seeding: the demo project + generated PNG assets."""
+"""First-run seeding: a blank site -- one home page plus the site header and
+footer, nothing else. build_demo_model() below stays as the schema-reference
+model the tests build fixtures from; it is NOT what a new project starts as.
+"""
 
 import struct
 import zlib
@@ -140,16 +143,28 @@ def build_demo_model(photo_bytes, portrait_bytes, square_bytes):
     }
 
 
+def build_blank_model():
+    """What a NEW site starts as: one empty home page plus the site header and
+    footer, nothing else. v1-shaped on purpose -- the loader migrates it like
+    every other hand-written model, so ids/props come from one place."""
+    return {
+        "meta": {"name": "My Site", "language": "en"},
+        "theme": {"accent": "#2b59c6", "background": "#f7f6f3", "text": "#1d2430",
+                  "font": "sans", "content_width": 720},
+        "header": {"title": "My Site", "subtitle": None, "logo_asset": None,
+                   "buttons": [{"label": "Home", "to": "home"}]},
+        "footer": {"text": None, "buttons": []},
+        "pages": [{"key": "home", "title": "Home",
+                   "header_override": None, "footer_override": None,
+                   "blocks": []}],
+        "assets": {},
+    }
+
+
 def ensure_seed():
-    """On first run (no site/project.json) write the demo project + PNG assets."""
+    """On first run (no site/project.json) write the blank starter site."""
     if paths.PROJECT_PATH.is_file():
         return
     paths.SITE.mkdir(parents=True, exist_ok=True)
     paths.ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    photo = make_png(300, 200)
-    portrait = make_png(200, 200)
-    square = make_png(240, 240)
-    (paths.ASSETS_DIR / "demo-photo.png").write_bytes(photo)
-    (paths.ASSETS_DIR / "demo-portrait.png").write_bytes(portrait)
-    (paths.ASSETS_DIR / "demo-square.png").write_bytes(square)
-    store.save_model(build_demo_model(photo, portrait, square))
+    store.save_model(build_blank_model())
