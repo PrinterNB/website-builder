@@ -19,6 +19,7 @@ var TAB_TITLES = {
   pages: 'Pages & Menu',
   design: 'Site Design',
   layers: 'Page Structure',
+  data: 'Collections & Items',
   settings: 'Export & Settings'
 };
 

@@ -109,6 +109,36 @@ export function schemaSwatches() {
   return out.length ? out : null;
 }
 
+/* The schema's collections metadata, read leniently. The live server emits an
+   object {enabled, summary: {field_kinds: [{key, label}], roles, export}}
+   describing the collections FEATURE; an older/other shape could be a plain
+   array of {key, label} collections. The Data panel edits model.collections
+   directly either way -- this only feeds the empty-state hint and the kind
+   select, so a missing or differently-shaped summary changes nothing but the
+   hints (the noschema pattern). Returns null when there is no usable data. */
+export function schemaCollections() {
+  var cs = (S.schema && S.schema.collections != null) ? S.schema.collections : null;
+  if (!cs) return null;
+  if (Array.isArray(cs)) return cs.length ? cs : null;
+  if (typeof cs === 'object' && Array.isArray(cs.summary && cs.summary.field_kinds)) return cs;
+  return null;
+}
+
+/* The field kinds the collections engine offers, from the schema's
+   summary.field_kinds as [{key, label}]; null when the schema has none (the
+   Data panel then falls back to its built-in kind list). */
+export function schemaFieldKinds() {
+  var cs = schemaCollections();
+  if (!cs || Array.isArray(cs)) return null;
+  var fk = cs.summary && cs.summary.field_kinds;
+  if (!Array.isArray(fk) || !fk.length) return null;
+  var out = [];
+  for (var i = 0; i < fk.length; i++) {
+    if (fk[i] && fk[i].key) out.push([String(fk[i].key), String(fk[i].label || fk[i].key)]);
+  }
+  return out.length ? out : null;
+}
+
 /* The server's default sentinels (registry/defaults.py), resolved client-side:
    __firstPageKey -> first page key, __firstAsset -> first asset name,
    __firstAssets -> up to three asset names, __now -> an ISO timestamp. */

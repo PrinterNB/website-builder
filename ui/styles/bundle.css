@@ -1,0 +1,51 @@
+/* ---------- .wxb site bundle (download + import) ---------- */
+
+.bundle-sec {
+  border-top: 1px solid var(--line-soft);
+  margin: 12px 0 0;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bundle-head { font-size: 12px; font-weight: 700; color: var(--ink); }
+.bundle-link {
+  font: 11.5px var(--ui);
+  color: var(--accent-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bundle-row { display: flex; gap: 6px; align-items: center; }
+.bundle-btn {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--dim);
+  font: 11.5px var(--ui);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.bundle-btn:hover { color: var(--ink); border-color: var(--accent); background: var(--card-hi); }
+.bundle-note { font-size: 10.5px; color: var(--dimmer); line-height: 1.45; }
+
+/* import confirm dialog (the .wb-modal shell comes from chrome.css) */
+.bundle-info-row { display: flex; gap: 8px; font-size: 11.5px; margin: 0 0 3px; }
+.bundle-info-k { color: var(--dimmer); min-width: 110px; }
+.bundle-info-v { color: var(--ink); word-break: break-word; }
+.bundle-warn {
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background: rgba(201, 122, 86, 0.08);
+  padding: 6px 8px;
+  margin: 8px 0;
+}
+.bundle-warn-line { font-size: 11px; color: var(--warn); line-height: 1.45; }
+.bundle-mode-row { display: flex; gap: 8px; align-items: center; margin: 8px 0 0; }
+.bundle-mode {
+  border: 1px solid var(--line-soft);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--ink);
+  font: 11.5px var(--ui);
+  padding: 4px 6px;
+}

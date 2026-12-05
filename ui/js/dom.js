@@ -16,6 +16,7 @@ export const DESIGN_BODY = document.querySelector('#b-design');
 export const DESIGN_BODY2 = document.querySelector('#b-designs');
 export const CARD_AREA = document.querySelector('#b-structure');
 export const EXPORT_PANEL = document.querySelector('#b-export');
+export const DATA_BODY = document.querySelector('#b-data');
 export const CANVAS_BAR = document.querySelector('#canvas-bar');
 export const DEVICE_READ = document.querySelector('#device-read');
 

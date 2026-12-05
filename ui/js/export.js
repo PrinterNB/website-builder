@@ -6,6 +6,7 @@ import { refreshPreview } from './preview.js';
 import { renderSidebar } from './sidebar.js';
 import { openConfirm } from './pages.js';
 import { commit } from '../canvas/controller.js';
+import { renderBundlePanel } from '../panels/bundle.js';
 
 /* ---------- 11. export + reset ---------- */
 
@@ -26,6 +27,9 @@ export function renderExportPanel() {
   ctl.appendChild(exBtn);
   ctl.appendChild(resetBtn);
   EXPORT_PANEL.appendChild(ctl);
+  /* the .wxb bundle UI lives in the same group; doExport() re-renders this
+     panel after a successful export, which brings the bundle section back */
+  renderBundlePanel();
 }
 
 export function resetBlank() {

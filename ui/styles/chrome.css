@@ -124,6 +124,7 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 #panel[data-tab="pages"] .group[data-tab="pages"],
 #panel[data-tab="design"] .group[data-tab="design"],
 #panel[data-tab="layers"] .group[data-tab="layers"],
+#panel[data-tab="data"] .group[data-tab="data"],
 #panel[data-tab="settings"] .group[data-tab="settings"] { display: block; }
 /* collapsed accordion groups still win over tab visibility */
 #panel .group[data-open="0"] .gbody,
