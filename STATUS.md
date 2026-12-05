@@ -33,23 +33,27 @@ Last updated: 2026-12-05, after Phase 2 pushed to GitHub (`382fba2`).
   menus/pages/upload/export route through controller; chips+presets draggable). CSRF token added
   to upload/export fetches post-review.
 
-## In flight at checkpoint (uncommitted, do not disturb)
+## Done since the checkpoint
 
-- **Phase 4 server agent** — owns `wxb/` + `tests/`: upload/library integration
-  (`wxb/assets/{sniff,library}.py` already written: dimension sniffing, SVG, delete/prune,
-  thumb links), SEO (`site.url`/`url_style=dirs`, `export_name`, sitemap/robots/404/canonical/
-  JSON-LD in `wxb/export/seo.py`), `meta.custom_code` + GoatCounter, `FULL_PAGE_TEMPLATES`.
-- **Phase 3 client agent** — owns `ui/`: schema-driven inspector (`ui/panels/inspector.js` +
-  `ui/panels/controls/*` with KINDS map), DELETE `buildCard` + `fields.js`, layers tree with
-  nesting + `controller.addChild`/`moveChild`, add-panel from schema groups, presets/theme-
-  presets/swatches from schema.
+- **Phase 4 server** committed `b04e9ab` (media/SEO/custom-code/templates; 157 tests).
+- **Phase 3 client** committed `5ff9355` (schema-driven inspector + controls covering all 18
+  kinds, layers tree, buildCard/fields.js/upload.js deleted, schema.js accessors, controller
+  addChild/moveChild/removeProp/updateStyleMobile + recursive findBlock).
+
+## In flight (uncommitted, do not disturb)
+
+- **Phase 5 server agent** — owns `wxb/` + `tests/` + `builder.py`: `.wxb` bundles +
+  `--site/--port` (paths.configure landed), `form` block, collections/blog engine.
+  Thumb naming convention is "<base>.<w>.<ext>" e.g. photo.png.640.webp.
 
 ## Remaining (NOT started — do not begin without explicit go-ahead)
 
-1. **Verify + commit the two in-flight agents** (run `python3 -m tests`, node --check all,
-   smoke harnesses at /tmp/wxb-smoke2 and /tmp/wxb-smoke3, then commit each separately;
-   push with the noreply identity — repo `user.email` is already set to it).
-2. **Phase 4 client UI** — media picker panel (grid + upload w/ browser-side thumbs via
+1. **Verify + commit the Phase 5 server agent** (run `python3 -m tests`, commit wxb/+tests/+
+   builder.py selectively — ui/ belongs to nobody right now; push with noreply identity).
+2. **Phase 5 client UI** (bundles import/export buttons, collections/items editor, search
+   widget) — launch once the Phase 5 server agent reports, so the client builds against the
+   FINAL route/response shapes.
+3. **Phase 4 client UI** — media picker panel (grid + upload w/ browser-side thumbs via
    canvas.toBlob webp → `POST /api/upload?name=x.640.webp&kind=thumb`), SEO/site-settings
    panel (site.url, url_style, per-page slug/seo), custom-code editor (danger-badged, third
    raw-injection surface), template gallery applying `templates` from schema.
