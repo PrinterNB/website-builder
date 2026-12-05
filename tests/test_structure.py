@@ -52,7 +52,8 @@ class ContainerRenderTests(support.Sandbox):
         self.assertIn("<strong>side</strong>", html)
         # closing tags balance
         self.assertEqual(html.count("<section"), html.count("</section>"))
-        self.assertEqual(html.count('class="wb-column'), 2)
+        self.assertEqual(html.count('<div class="wb-column"'), 1)
+        self.assertEqual(html.count('<div class="wb-column wb-col-align-middle"'), 1)
 
     def test_container_css_emitted_only_when_used(self):
         plain = _model([_node("divider")])
