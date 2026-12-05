@@ -27,11 +27,45 @@ def safe_url(url):
     return None
 
 
-def page_href(key, base):
-    """Internal link target. base "" (export): home page lands on index.html.
-    base "/preview/" (preview): every key keeps its own <key>.html URL."""
-    if base == "" and key == "home":
+def site_cfg(model):
+    """model["site"] read LENIENTLY: {"url": "", "url_style": "files"}."""
+    site = model.get("site") if isinstance(model, dict) else None
+    if not isinstance(site, dict):
+        site = {}
+    return {"url": str(site.get("url") or "").strip(),
+            "url_style": site.get("url_style") or "files"}
+
+
+def page_slug(model, key):
+    """page["slug"] for `key`: a non-empty string, else "" (fall back to the key)."""
+    for p in (model or {}).get("pages", []) if isinstance(model, dict) else []:
+        if isinstance(p, dict) and p.get("key") == key:
+            slug = p.get("slug")
+            if isinstance(slug, str) and slug.strip():
+                return slug.strip()
+    return ""
+
+
+def export_name(model, key):
+    """The export filename for page `key`: "index.html" for the home page;
+    dirs style ("<slug or key>/index.html"); files style "<key>.html"."""
+    if key == "home":
         return "index.html"
+    if site_cfg(model)["url_style"] == "dirs":
+        return (page_slug(model, key) or key) + "/index.html"
+    return key + ".html"
+
+
+def page_href(key, base, model=None):
+    """Internal link target. base "" (export): home page lands on index.html,
+    other pages through export_name (dirs style gives "<slug>/index.html").
+    base "/preview/" (preview): every key keeps its own <key>.html URL."""
+    if base == "":
+        if key == "home":
+            return "index.html"
+        if model is not None:
+            return export_name(model, key)
+        return key + ".html"
     return base + key + ".html"
 
 
@@ -45,11 +79,11 @@ def cache_stamp():
         return 1
 
 
-def anchored_href(key, base, anchor):
+def anchored_href(key, base, anchor, model=None):
     """Internal href + optional "#anchor". Export: "about.html#pricing".
     Preview: "/preview/about.html?v=N#pricing" -- cache-bust BEFORE the hash so
     the browser refetches instead of jumping inside a possibly stale page."""
-    href = page_href(key, base)
+    href = page_href(key, base, model)
     if not anchor:
         return href
     if base == "":
@@ -81,7 +115,7 @@ def _md(escaped, model, base):
             k = target[3:]
             if k not in known:
                 return chip("Broken link: %s" % k)
-            return '<a href="%s">%s</a>' % (html_escape(page_href(k, base), quote=True), label)
+            return '<a href="%s">%s</a>' % (html_escape(page_href(k, base, model), quote=True), label)
         u = safe_url(target)
         if u is None:
             return label

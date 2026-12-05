@@ -1,23 +1,21 @@
-"""Asset upload: name/extension/size/magic guards, then join model.assets."""
+"""Asset upload: name/extension/size/magic guards, then join model.assets.
+
+Sniffing and the asset record itself live in wxb.assets (header-only image
+sizes, thumb linking); this module is the endpoint glue: guards, the model
+edit, and the response dict.
+"""
 
 from . import const, paths, store
+from .assets import library, sniff
+
+# re-exported: tests (and anything patching sniff_image) reach it here
+sniff_image = sniff.sniff_image
 
 
-def sniff_image(data):
-    """Magic bytes: JPEG FFD8 | PNG 89504E47 | GIF 'GIF8' | RIFF + WEBP@8:12."""
-    if len(data) >= 2 and data[:2] == b"\xff\xd8":
-        return True
-    if len(data) >= 4 and data[:4] == b"\x89PNG":
-        return True
-    if len(data) >= 4 and data[:4] == b"GIF8":
-        return True
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return True
-    return False
-
-
-def handle_upload(name, data):
-    """Returns a response dict (never raises)."""
+def handle_upload(name, data, kind=None):
+    """Returns a response dict (never raises). `kind` is the optional query
+    parameter from the route; kind == "thumb" links the upload as the
+    thumbnail of its base asset ("photo.640.webp" -> photo.png)."""
     if not isinstance(name, str) or not const.ASSET_NAME_RE.match(name) or name in (".", ".."):
         return {"ok": False, "error": "invalid name"}
     if not name.lower().endswith(const.IMG_EXTS):
@@ -34,6 +32,8 @@ def handle_upload(name, data):
         assets = model.setdefault("assets", {})
         if not isinstance(assets, dict):
             return {"ok": False, "error": "assets must be an object"}
-        assets[name] = {"uploaded": store.iso_now(), "bytes": len(data)}
+        assets[name] = library.upload_record(name, data)
+        if kind == "thumb":
+            library.link_thumb(model, name)
         rev = store.save_model(model)
     return {"ok": True, "asset": name, "rev": rev}

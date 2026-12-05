@@ -43,6 +43,7 @@ def build_schema():
         })
     return {"model_version": MODEL_VERSION, "types": types,
             "presets": library.PRESETS,
+            "templates": library.FULL_PAGE_TEMPLATES,
             "theme_presets": library.THEME_PRESETS,
             "swatches": library.SWATCHES}
 

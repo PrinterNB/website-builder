@@ -57,6 +57,30 @@ PRESETS = [
      ]},
 ]
 
+# Full-page templates (Phase 4): whole-page v2 node trees the client can lay
+# down over a new page. Same shape as PRESETS blocks -- ids minted client-side
+# at insert. "blank" is the empty starting point.
+FULL_PAGE_TEMPLATES = [
+    {"id": "landing", "name": "Landing", "group": "Full page",
+     "blocks": [
+         {"type": "strip", "props": {"bg": "#e2e8e4",
+                                     "text": "Welcome — **limited time**",
+                                     "align": "center", "height": "medium"}},
+         {"type": "heading", "props": {"text": "Your headline here", "level": 1}},
+         {"type": "paragraph", "props": {"text": "One or two sentences about what you offer."}},
+         {"type": "button", "props": {"label": "Get started", "style": "pill", "to": "home"}},
+     ]},
+    {"id": "article", "name": "Article", "group": "Full page",
+     "blocks": [
+         {"type": "heading", "props": {"text": "Article title", "level": 1}},
+         {"type": "paragraph", "props": {"text": "The opening paragraph."}},
+         {"type": "quote", "props": {"text": "A line worth quoting.",
+                                     "attribution": "Someone"}},
+     ]},
+    {"id": "blank", "name": "Blank", "group": "Full page",
+     "blocks": []},
+]
+
 # One-click theme bundles (Site Design panel).
 THEME_PRESETS = [
     {"id": "paper", "name": "Paper",

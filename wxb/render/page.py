@@ -1,5 +1,6 @@
 """Full-page rendering: the ONE renderer for both preview and export."""
 
+import json
 from html import escape as html_escape
 
 from .. import text
@@ -10,6 +11,62 @@ esc = text.esc
 _md = text._md
 asset_on_disk = text.asset_on_disk
 asset_href = text.asset_href
+
+
+def _goatcounter_tag(model):
+    """GoatCounter analytics snippet for meta.custom_code.analytics_id, or "".
+    The id is whitelisted to [A-Za-z0-9_-] before interpolation, so nothing
+    else can reach the script src."""
+    import re
+    _head, _body, aid = _custom_code(model)
+    aid = aid.strip()
+    if not aid or not re.fullmatch(r"[A-Za-z0-9_-]+", aid):
+        return ""
+    return ('<script data-goatcounter="https://%s.goatcounter.com/count" async '
+            'src="//gc.zgo.at/count.js"></script>' % aid)
+
+
+def _custom_code(model):
+    """meta.custom_code read leniently: {"head": "", "body_end": "",
+    "analytics_id": ""}."""
+    meta = model.get("meta") if isinstance(model.get("meta"), dict) else {}
+    cc = meta.get("custom_code")
+    if not isinstance(cc, dict):
+        cc = {}
+    return (str(cc.get("head") or ""), str(cc.get("body_end") or ""),
+            str(cc.get("analytics_id") or ""))
+
+
+def _seo_head(model, page, key, ctx):
+    """Extra <head> lines for the EXPORT base only (base == "" AND site.url
+    set): canonical link, page seo overrides, and (home page) a WebSite
+    JSON-LD block. Empty list for preview or URL-less sites -- those pages
+    must stay byte-identical to the pre-SEO renderer."""
+    from ..export.seo import site_url
+    if ctx.base != "":
+        return []
+    url = site_url(model)
+    if not url:
+        return []
+    out = []
+    fname = text.export_name(model, key)
+    url_path = fname[:-len("index.html")].rstrip("/") if fname.endswith("index.html") else fname
+    out.append('<link rel="canonical" href="%s">'
+               % html_escape(url + "/" + url_path, quote=True))
+    seo = page.get("seo") if isinstance(page.get("seo"), dict) else {}
+    desc = str(seo.get("description") or "").strip()
+    if desc:
+        out.append('<meta name="description" content="%s">' % html_escape(desc, quote=True))
+    if seo.get("noindex") is True:
+        out.append('<meta name="robots" content="noindex">')
+    if key == "home":
+        ld = json.dumps({"@context": "https://schema.org", "@type": "WebSite",
+                         "name": str(model.get("meta", {}).get("name") or "Site"),
+                         "url": url},
+                        ensure_ascii=False, sort_keys=True)
+        out.append('<script type="application/ld+json">%s</script>'
+                   % html_escape(ld, quote=False))
+    return out
 
 
 def _blocks_and_css(page, ctx):
@@ -100,10 +157,17 @@ def render_page(model, key, base, edit=False):
 
     blocks_out, css_out = _blocks_and_css(page, ctx)
 
+    cc_head, cc_body_end, _aid = _custom_code(model)
+    seo = page.get("seo") if isinstance(page.get("seo"), dict) else {}
+    title = str(seo.get("title") or "").strip()
+    if not title:
+        title = "%s — %s" % (str(page.get("title") or ""), name)
+
     head = ['<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
-            "<title>%s</title>" % esc("%s — %s" % (str(page.get("title") or ""), name)),
+            "<title>%s</title>" % esc(title),
             '<link rel="stylesheet" href="%s">' % html_escape(base + "style.css", quote=True)]
+    head.extend(_seo_head(model, page, key, ctx))
     custom_css = "\n".join(css_out)
     if custom_css:
         # edit mode gives the <style> an id so wb:patch-main can swap it in place
@@ -115,9 +179,23 @@ def render_page(model, key, base, edit=False):
         head.append('<script src="/preview/editor-runtime.js" defer></script>')
     head.append("<!-- custom_html injects markup verbatim; with scripts allowed by the "
                 "preview sandbox, its script tags run both live and in exported files. -->")
+    if cc_head.strip():
+        # THIRD raw-injection surface (alongside custom_html and the editor
+        # runtime): meta.custom_code.head goes into <head> VERBATIM, in both
+        # preview and export. The user owns this string; it is their markup.
+        head.append(cc_head)
+
+    tail = []
+    if cc_body_end.strip():
+        # raw-injection surface #3, body half: verbatim before </body>,
+        # preview AND export alike.
+        tail.append(cc_body_end)
+    goat = _goatcounter_tag(model)
+    if goat:
+        tail.append(goat)
 
     parts = ["<!DOCTYPE html>", '<html lang="%s">' % html_escape(lang, quote=True), "<head>"] + head + \
             ["</head>", "<body>", header_html(header, ctx),
-             '<main class="content">'] + blocks_out + ["</main>", footer_html(footer, ctx),
-             "</body>", "</html>"]
+             '<main class="content">'] + blocks_out + ["</main>", footer_html(footer, ctx)] + \
+            tail + ["</body>", "</html>"]
     return "\n".join(parts)

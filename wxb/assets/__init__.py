@@ -1,0 +1,1 @@
+"""Media library: header-only image sniffing + asset lifecycle helpers."""

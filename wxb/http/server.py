@@ -9,7 +9,10 @@
                                /preview/index.html aliases the "home" page
   GET  /preview/style.css      generated theme CSS, byte-identical to export
   GET  /preview/assets/<name>  asset bytes ONLY if name is in model["assets"]
-  POST /api/upload?name=fn     raw bytes body (no multipart); regex+ext+size+magic
+  POST /api/upload?name=fn     raw bytes body (no multipart); regex+ext+size+magic;
+                               &kind=thumb links it as its base asset's thumbnail
+  DELETE /api/assets/<name>    remove one asset (file + model entry)
+  POST /api/assets/prune       delete files under site/assets not in model.assets
   POST /api/export             render all pages, write style.css, copy used assets
   GET  /api/export/zip         same rendered set as a zip (stdlib zipfile)
   GET  /export-view            minimal HTML page linking every export/ file
@@ -22,6 +25,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
 from .. import const, migrate, paths, security, store, text, upload
+from ..assets import library as assets
 from ..export import do_export, make_zip
 from ..registry import validate
 from ..registry.schema import schema_json
@@ -93,6 +97,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             self.route_post()
+        except Exception as e:
+            self._send(500, "text/plain; charset=utf-8", "handler failed: %r" % e)
+
+    def do_DELETE(self):
+        try:
+            self.route_delete()
         except Exception as e:
             self._send(500, "text/plain; charset=utf-8", "handler failed: %r" % e)
 
@@ -225,9 +235,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/upload":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             name = (q.get("name") or [None])[0]
+            kind = (q.get("kind") or [None])[0]
             data = self._read_body()
-            result = upload.handle_upload(name, data)
+            result = upload.handle_upload(name, data, kind=kind)
             self._json(result, 200 if result.get("ok") else 400)
+            return
+        if p == "/api/assets/prune":
+            removed = assets.sweep_orphans()
+            self._json({"ok": True, "removed": removed})
             return
         if p == "/api/render-page":
             body = self._read_body()
@@ -320,6 +335,24 @@ class Handler(BaseHTTPRequestHandler):
                        {"Content-Security-Policy": PREVIEW_SANDBOX})
             return
         self._not_found(tail)
+
+    def route_delete(self):
+        """DELETE /api/assets/<name> -- same Origin+CSRF gates as POST."""
+        if not self._request_allowed():
+            return
+        p = urllib.parse.urlparse(self.path).path
+        if not p.startswith("/api/assets/"):
+            self._not_found(p)
+            return
+        name = p[len("/api/assets/"):]
+        if not name or "/" in name or ".." in name or not const.ASSET_KEY_RE.match(name):
+            self._json({"ok": False, "error": "invalid asset name"}, 400)
+            return
+        ok, error = assets.delete_asset(name)
+        if not ok:
+            self._json({"ok": False, "error": error}, 400)
+            return
+        self._json({"ok": True, "rev": store.read_rev()})
 
     def route_export_file(self, rel):
         if not const.EXPORT_REL_RE.match(rel):

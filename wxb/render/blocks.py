@@ -70,7 +70,7 @@ def button_html(b, ctx):
         if key not in ctx.page_keys():
             return chip("Broken link: %s" % key)
         anchor = b.get("anchor") if anchor_ok(b.get("anchor")) else None
-        href = text.anchored_href(key, base, anchor)
+        href = text.anchored_href(key, base, anchor, model)
     elif b.get("url") is not None:
         href = safe_url(b.get("url"))
         if href is None:

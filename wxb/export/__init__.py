@@ -1,12 +1,17 @@
-"""The export pipeline: one rendered set, written to disk or zipped."""
+"""The export pipeline: one rendered set, written to disk or zipped.
+
+The SEO side outputs (robots.txt / sitemap.xml / 404.html) live in .seo and
+are appended by build_export_map, so POST /api/export and the zip share them.
+"""
 
 import io
 import shutil
 import zipfile
 
-from . import const, paths, text
-from .render.page import render_page
-from .render.css import gen_css
+from wxb import const, paths, text
+from wxb.render.page import render_page
+from wxb.render.css import gen_css
+from wxb.export.seo import seo_files
 
 asset_on_disk = text.asset_on_disk
 
@@ -22,12 +27,13 @@ def build_export_map(model):
         key = str(p.get("key") or "")
         if not const.PAGE_KEY_RE.match(key):
             continue
-        fname = "index.html" if key == "home" else key + ".html"
+        fname = text.export_name(model, key)
         out.append((fname, render_page(model, key, "").encode("utf-8")))
     out.append(("style.css", gen_css(model).encode("utf-8")))
     for name in sorted(referenced_assets(model)):
         if asset_on_disk(name):
             out.append(("assets/" + name, (paths.ASSETS_DIR / name).read_bytes()))
+    out.extend(seo_files(model))
     return out
 
 

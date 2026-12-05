@@ -52,7 +52,7 @@ def r_image_button(node, ctx):
         if key not in ctx.page_keys():
             return chip("Broken link: %s" % key)
         anchor = p.get("anchor") if anchor_ok(p.get("anchor")) else None
-        href = T.anchored_href(key, ctx.base, anchor)
+        href = T.anchored_href(key, ctx.base, anchor, ctx.model)
     elif p.get("url") is not None:
         href = safe_url(p.get("url"))
         if href is None:

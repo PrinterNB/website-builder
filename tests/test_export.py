@@ -73,7 +73,9 @@ class DoExportTests(support.Sandbox):
         res = support.do_export(support.load_model())
         self.assertTrue(res["ok"])
         self.assertIn("style.css", res["files"])
-        self.assertFalse(list(support.paths_mod.EXPORT_DIR.glob("*.html")))
+        # SEO always adds the static 404 page; no PAGE html is written
+        self.assertFalse([p for p in support.paths_mod.EXPORT_DIR.glob("*.html")
+                          if p.name != "404.html"])
 
 
 class ZipTests(support.Sandbox):

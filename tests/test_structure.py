@@ -143,6 +143,25 @@ class SchemaLibraryTests(support.Sandbox):
                 self.assertIsInstance(b["props"], dict)
                 self.assertNotIn("id", b)  # ids are minted at insert time
 
+    def test_schema_carries_full_page_templates(self):
+        """Phase 4: FULL_PAGE_TEMPLATES ships in the schema, byte-stable, with
+        the same id-less v2 block shape as PRESETS."""
+        schema = build_schema()
+        templates = schema["templates"]
+        self.assertEqual([t["id"] for t in templates], ["landing", "article", "blank"])
+        for t in templates:
+            self.assertTrue(t["name"])
+            self.assertTrue(t["group"])
+            self.assertIsInstance(t["blocks"], list)
+            for b in t["blocks"]:
+                self.assertIn("type", b)
+                self.assertIsInstance(b["props"], dict)
+                self.assertNotIn("id", b)  # ids are minted at insert time
+        # byte-stable across calls (the client caches the schema)
+        import json as _json
+        self.assertEqual(_json.dumps(schema["templates"], sort_keys=True),
+                         _json.dumps(build_schema()["templates"], sort_keys=True))
+
     def test_every_type_now_carries_fields(self):
         schema = build_schema()
         for t in schema["types"]:
