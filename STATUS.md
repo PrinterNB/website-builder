@@ -40,11 +40,18 @@ Last updated: 2026-12-05, after Phase 2 pushed to GitHub (`382fba2`).
   kinds, layers tree, buildCard/fields.js/upload.js deleted, schema.js accessors, controller
   addChild/moveChild/removeProp/updateStyleMobile + recursive findBlock).
 
+- **Phase 5 server** committed `412259b`: .wxb bundles + safe import, --site/--port/WXB_SITE
+  (paths.configure), form block (netlify/endpoint/mailto + honeypot), collections/blog engine
+  (refs, collection_list/item, export fan-out incl. RSS + search.json + static pagination,
+  draft filtering). 277 tests green. Also fixed a .gitignore bug that had silently dropped
+  wxb/export/seo.py from the Phase 4 commit. Deferred: vanilla search.js for the exported
+  site, tag-page pagination, rich_text block.
+
 ## In flight (uncommitted, do not disturb)
 
-- **Phase 5 server agent** — owns `wxb/` + `tests/` + `builder.py`: `.wxb` bundles +
-  `--site/--port` (paths.configure landed), `form` block, collections/blog engine.
-  Thumb naming convention is "<base>.<w>.<ext>" e.g. photo.png.640.webp.
+- **Phase 5 client agent** — owns `ui/`: bundle download/import UI (confirm modal via
+  /api/bundle/info), new "Data" rail tab (collections manager, item editor, page binding),
+  all mutations through controller.commit.
 
 ## Remaining (NOT started — do not begin without explicit go-ahead)
 
