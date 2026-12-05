@@ -1,11 +1,15 @@
 import { mkEl, setAttr, setAttrGet, val, setStatus, isHexColor, DESIGN_BODY } from './dom.js';
 import { S, markDirty, syncFields } from './state.js';
-import { makeSelect, watch } from './fields.js';
+import { makeSelect, watch } from '../panels/controls/index.js';
+import { schemaThemePresets, schemaSwatches } from './schema.js';
 import { renderSidebar } from './sidebar.js';
 import { scheduleThemePatch } from '../canvas/controller.js';
 
 /* ---------- 6. site design: theme knobs + named presets ---------- */
 
+/* Fallbacks for a schema-less boot; S.schema.theme_presets / .swatches win
+   when /api/schema has loaded (same shape after schemaThemePresets/
+   schemaSwatches normalize them). */
 export var THEME_SWATCHES = [['#4f8b7e', 'pine (default)'], ['#5b8dbd', 'blue'], ['#b0566e', 'rose'],
                      ['#c19a55', 'amber'], ['#556b4f', 'moss'], ['#7a6f8f', 'violet']];
 
@@ -16,6 +20,11 @@ export var THEME_PRESETS = [
   ['Forest', { accent: '#3f6f4e', background: '#f2f4ef', text: '#18241c', font: 'sans', content_width: 800 }],
   ['Slate', { accent: '#6b7f92', background: '#23262b', text: '#eceef1', font: 'sans', content_width: 820 }]
 ];
+
+/* Resolved at CALL time, so a schema that lands after the first render is
+   picked up by the next one (and by clicks on rows already on screen). */
+export function activeSwatchList() { return schemaSwatches() || THEME_SWATCHES; }
+export function activeThemePresetList() { return schemaThemePresets() || THEME_PRESETS; }
 
 export function bindSwatchClick(swNode) {
   swNode.addEventListener('click', function (ev) {
@@ -35,18 +44,19 @@ export function renderSettings() {
 
   var theme = mkEl('div', 'theme');
 
+  var swatches = activeSwatchList();
   var swLab = mkEl('span', 'field-label');
   swLab.textContent = 'accent — pick a swatch, or type a custom hex:';
   theme.appendChild(swLab);
   var swWrap = mkEl('div', 'swatches');
-  for (var i = 0; i < THEME_SWATCHES.length; i++) {
+  for (var i = 0; i < swatches.length; i++) {
     var s = mkEl('button', 'swatch');
-    setAttr(s, 'data-color', THEME_SWATCHES[i][0]);
-    s.style.background = THEME_SWATCHES[i][0];
+    setAttr(s, 'data-color', swatches[i][0]);
+    s.style.background = swatches[i][0];
     var swTitle = mkEl('span');
-    swTitle.textContent = THEME_SWATCHES[i][1];
+    swTitle.textContent = swatches[i][1];
     s.appendChild(swTitle);
-    if (S.model.theme.accent === THEME_SWATCHES[i][0]) setAttr(s, 'data-active', '1');
+    if (S.model.theme.accent === swatches[i][0]) setAttr(s, 'data-active', '1');
     bindSwatchClick(s);
     swWrap.appendChild(s);
   }
@@ -122,17 +132,19 @@ export function renderSettings() {
 
   DESIGN_BODY.appendChild(theme);
 
-  /* named theme presets: one click applies a knob bundle */
+  /* named theme presets: one click applies a knob bundle (schema's
+     theme_presets when loaded, else the client constants) */
+  var presets = activeThemePresetList();
   var preWrap = mkEl('div', 'theme-preset-row');
-  for (var pi = 0; pi < THEME_PRESETS.length; pi++) {
-    var bundle = THEME_PRESETS[pi][1];
+  for (var pi = 0; pi < presets.length; pi++) {
+    var bundle = presets[pi][1];
     var pbtn = mkEl('button', 'theme-preset');
     setAttr(pbtn, 'data-preset', String(pi));
     pbtn.appendChild(mkEl('span', 'tp-chip')).style.background = bundle.accent;
     pbtn.appendChild(mkEl('span', 'tp-chip')).style.background = bundle.background;
     pbtn.appendChild(mkEl('span', 'tp-chip')).style.background = bundle.text;
     var nm = mkEl('span');
-    nm.textContent = THEME_PRESETS[pi][0];
+    nm.textContent = presets[pi][0];
     pbtn.appendChild(nm);
     bindThemePreset(pbtn);
     preWrap.appendChild(pbtn);
@@ -141,10 +153,11 @@ export function renderSettings() {
 }
 export function bindThemePreset(pbtn) {
   pbtn.addEventListener('click', function (ev) {
+    var list = activeThemePresetList();
     var i = Number(setAttrGet(pbtn, 'data-preset'));
-    if (isNaN(i) || i < 0 || i >= THEME_PRESETS.length) return;
+    if (isNaN(i) || i < 0 || i >= list.length) return;
     syncFields();
-    var bundle = THEME_PRESETS[i][1];
+    var bundle = list[i][1];
     S.model.theme.accent = bundle.accent;
     S.model.theme.background = bundle.background;
     S.model.theme.text = bundle.text;
@@ -153,6 +166,6 @@ export function bindThemePreset(pbtn) {
     S.dirty = true; markDirty();
     scheduleThemePatch();
     renderSidebar();
-    setStatus('Theme applied', THEME_PRESETS[i][0] + ' — accent · background · text · font · width');
+    setStatus('Theme applied', String(list[i][0]) + ' — accent · background · text · font · width');
   });
 }

@@ -1,0 +1,183 @@
+/* ---------- layers list + schema-driven inspector (Layers tab) ----------
+   Reuses the .field/.row/.rows-*/.card-ctrl vocabulary from cards.css; this
+   file only adds the tree rows, the accordion groups and the field chrome. */
+
+/* ===== layers list ===== */
+
+.layers-list { margin: 0 0 10px; }
+.layer-empty { font-size: 11px; color: var(--dimmer); padding: 6px 2px; }
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 3px 6px 3px 0;
+  margin: 0 0 2px;
+  cursor: pointer;
+}
+.layer-row:hover { background: var(--card); border-color: var(--line-soft); }
+.layer-row.selected { outline: 2px solid var(--accent); outline-offset: -1px; background: var(--card); }
+.layer-row.layer-hint {
+  font-size: 10px;
+  color: var(--dimmer);
+  cursor: default;
+  font-style: italic;
+}
+.layer-row.layer-hint:hover { background: transparent; border-color: transparent; }
+
+.layer-pick {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: 11.5px var(--ui);
+  cursor: pointer;
+  padding: 2px 0;
+  text-align: left;
+}
+.layer-pick svg { width: 14px; height: 14px; flex: none; color: var(--dim); }
+.layer-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layer-tag {
+  font-size: 8.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  border: 1px solid var(--line-soft);
+  border-radius: 5px;
+  padding: 0 4px;
+  flex: none;
+}
+.layer-ctl { display: flex; gap: 3px; flex: none; }
+.layer-btn { min-width: 20px; padding: 1px 4px; line-height: 1.4; }
+.layer-btn:disabled { opacity: 0.35; cursor: default; }
+.layer-del:hover { border-color: var(--err); color: #eab1a6; }
+
+/* ===== inspector ===== */
+
+.insp-root { margin: 10px 0 0; }
+.insp-empty {
+  font-size: 11px;
+  color: var(--dimmer);
+  border: 1px dashed var(--line-soft);
+  border-radius: 9px;
+  padding: 10px;
+}
+
+.insp-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #252a2f;
+}
+.insp-head svg { width: 16px; height: 16px; color: var(--accent-ink); flex: none; }
+.insp-type { font-size: 12px; letter-spacing: 0.04em; }
+.insp-id { font: 9.5px var(--mono); color: var(--dimmer); margin-left: auto; }
+
+/* "+ add child" row (containers) */
+.insp-addchild {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: #23282d;
+  padding: 6px 8px;
+  margin: 0 0 8px;
+}
+.insp-addchild .fld-label { margin: 0; flex: none; }
+.insp-addchild select { flex: 1; min-width: 0; }
+
+/* accordion groups */
+.insp-group { margin: 0 0 6px; }
+.insp-group-head {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #252a2f;
+  color: var(--accent-ink);
+  font: 700 10px var(--ui);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 5px 9px;
+  cursor: pointer;
+}
+.insp-group-head:hover { border-color: var(--accent); }
+.insp-group[data-open="0"] .insp-group-body { display: none; }
+.insp-group[data-open="0"] .insp-group-head { border-bottom-color: var(--line-soft); border-radius: 8px; }
+.insp-group[data-open="1"] .insp-group-head { border-radius: 8px 8px 0 0; }
+.insp-group-body {
+  border: 1px solid var(--line-soft);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+  padding: 8px 9px 4px;
+}
+.insp-group[data-open="0"] .insp-group-body { border: none; }
+
+/* one field */
+.fld { margin: 0 0 9px; }
+.fld-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--dimmer);
+  margin: 0 0 2px;
+  letter-spacing: 0.03em;
+}
+.fld-badge {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #eab1a6;
+  background: #3a2622;
+  border: 1px solid var(--err);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.fld-help { display: block; font-size: 10px; color: var(--dimmer); margin: 2px 0 0; }
+.fld-note { display: block; font-size: 10px; color: var(--err); margin: 2px 0 0; }
+.fld.req-missing > .field,
+.fld.req-missing .row-field { border-color: var(--err); }
+.fld-row { display: flex; gap: 6px; align-items: center; }
+.fld-row > .field { flex: 1; min-width: 0; }
+.fld-upload { flex: none; }
+.fld-check { display: flex; align-items: center; gap: 7px; }
+.fld-check .fld-label { margin: 0; }
+.fld-sub { margin: 0 0 5px; }
+.fld-sub .fld-label { font-size: 9px; }
+
+/* responsive fields: the phone toggle */
+.insp-resp { margin: 0 0 9px; }
+.insp-resp-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; }
+.phone-tog {
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--dim);
+  font: 9.5px var(--ui);
+  letter-spacing: 0.05em;
+  padding: 1px 7px;
+  cursor: pointer;
+}
+.phone-tog:hover { color: var(--ink); border-color: var(--accent); }
+.phone-tog[data-active="1"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-soft); }
+.insp-resp-hint { font-size: 9.5px; color: var(--dimmer); }
+.insp-resp .fld { margin: 0; }
+
+/* rows inside the inspector keep the cards.css .row look; sub-rows (objects)
+   stack their sub-controls */
+.insp-group-body .row { padding: 6px 8px; }
+.insp-group-body .row-remove { margin-top: 4px; }
+.insp-group-body .rows-add { margin: 0 6px 6px 0; }
+.insp-group-body .rows-add:disabled { opacity: 0.4; cursor: default; }

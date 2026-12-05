@@ -90,7 +90,12 @@ function openLayers() {
   if (!id) return;
   for (var i = 0; i < S.liveCards.length; i++) {
     var c = S.liveCards[i];
-    if (c.idx === S.selectedIdx && c.root && c.root.scrollIntoView) {
+    /* rows carry the block id (nested rows have no idx), so the id is the
+       primary match; selectedIdx is the legacy fallback */
+    var hit = (c.id != null)
+      ? (String(c.id) === String(id))
+      : (S.selectedIdx != null && c.idx === S.selectedIdx);
+    if (hit && c.root && c.root.scrollIntoView) {
       c.root.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       break;
     }

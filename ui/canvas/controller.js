@@ -3,7 +3,8 @@ import { S, currentPage, newBlockId, scheduleSave, syncFields } from '../js/stat
 import { renderCards } from '../js/cards.js';
 import { renderSidebar } from '../js/sidebar.js';
 import { postJson } from '../js/api.js';
-import { makeDefaultBlock, insertBlocks, PRESETS, fillPresetAssets } from '../js/add.js';
+import { makeDefaultBlock, PRESETS, fillPresetAssets } from '../js/add.js';
+import { schemaPresets, childTypesFor, isContainerType, maxChildrenFor } from '../js/schema.js';
 import { switchPage } from '../js/pages.js';
 import * as bridge from './bridge.js';
 
@@ -96,16 +97,18 @@ function applySnapshot(snapshot, statusMsg) {
   S.model = snapshot;
   var pg = currentPage();
   var blocks = (pg && Array.isArray(pg.blocks)) ? pg.blocks : [];
-  /* selectedIdx points at a position that no longer means the same block */
+  /* selectedIdx points at a position that no longer means the same block;
+     a nested selection keeps its id (selectedIdx stays null) as long as the
+     recursive scan still finds it somewhere in the tree */
   var keep = null;
   if (S.selectedId) {
     for (var i = 0; i < blocks.length; i++) {
       if (blocks[i] && blocks[i].id === S.selectedId) { keep = i; break; }
     }
+    if (keep == null && findBlock(S.selectedId).block == null) S.selectedId = null;
   }
   S.selectedIdx = keep;
   if (S.selectedId == null && keep != null) S.selectedId = blocks[keep].id;
-  if (S.selectedId != null && keep == null) S.selectedId = null;
   S.dirty = true;
   scheduleSave();
   renderSidebar();
@@ -118,13 +121,30 @@ function applySnapshot(snapshot, statusMsg) {
 
 /* ---------- block ops by id ---------- */
 
-function findBlock(id) {
+/* Find a block ANYWHERE in the current page's tree (containers nest under
+   `children`). Returns the containing sibling array too, so delete/duplicate/
+   move work at any depth. Exported: the layers panel and the inspector use
+   it to resolve the selection. */
+export function findBlock(id) {
   var pg = currentPage();
-  if (!pg || !Array.isArray(pg.blocks) || id == null) return { page: pg, block: null, idx: -1 };
+  var empty = { page: pg, block: null, idx: -1, arr: null, parent: null };
+  if (!pg || !Array.isArray(pg.blocks) || id == null) return empty;
   for (var i = 0; i < pg.blocks.length; i++) {
-    if (pg.blocks[i] && pg.blocks[i].id === id) return { page: pg, block: pg.blocks[i], idx: i };
+    var hit = scanTree(pg.blocks[i], pg.blocks, null, id);
+    if (hit) return hit;
   }
-  return { page: pg, block: null, idx: -1 };
+  return empty;
+}
+function scanTree(node, arr, parent, id) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.id === id) return { page: currentPage(), block: node, idx: arr.indexOf(node), arr: arr, parent: parent };
+  if (Array.isArray(node.children)) {
+    for (var i = 0; i < node.children.length; i++) {
+      var hit = scanTree(node.children[i], node.children, node, id);
+      if (hit) return hit;
+    }
+  }
+  return null;
 }
 function blocksOf(pg) {
   if (!pg) return [];
@@ -135,9 +155,18 @@ function selectIdx(i) {
   S.selectedIdx = (i == null || i < 0) ? null : i;
 }
 
+/* The server's placement rules (registry/validate.py _PARENT_RULES) keep some
+   types off the page root; the schema does not carry them, so the one
+   columns-only type is listed here. insertBlockAt/appendBlock refuse it. */
+var ROOT_BANNED = ['column'];
+
 export function insertBlockAt(type, index) {
   var pg = currentPage();
   if (!pg) return false;
+  if (ROOT_BANNED.indexOf(type) >= 0) {
+    setStatus('Insert refused', 'a ' + type + ' block can only sit inside a columns block — add it from the columns inspector');
+    return false;
+  }
   var node = makeDefaultBlock(type);
   if (!node) return false;
   var made = commit('insert:' + type, function () {
@@ -156,13 +185,16 @@ export function insertBlockAt(type, index) {
   return true;
 }
 
-/* PRESETS[i] inserted whole: every block gets a fresh id, the last one is
-   selected so the floating toolbar lands on it. */
+/* Preset i inserted whole (the schema's presets when loaded, else the client
+   PRESETS — same order, so a runtime presetId stays valid either way): every
+   block gets a fresh id, the last one is selected so the floating toolbar
+   lands on it. */
 export function insertPresetAt(i, index) {
   var pg = currentPage();
   if (!pg) return false;
-  if (isNaN(i) || i < 0 || i >= PRESETS.length) return false;
-  var made = deepCopy(PRESETS[i].blocks);
+  var list = schemaPresets() || PRESETS;
+  if (isNaN(i) || i < 0 || i >= list.length) return false;
+  var made = deepCopy(list[i].blocks);
   if (!made || !made.length) return false;
   fillPresetAssets(made);
   var ids = [];
@@ -187,51 +219,56 @@ export function insertPresetAt(i, index) {
   renderSidebar();
   if (last) bridge.post({ t: 'wb:select', ids: [last] });
   fireSelection();
-  setStatus('Section added', PRESETS[i].name + ' — ' + made.length + ' block(s) on page "' + S.currentKey + '"');
+  setStatus('Section added', String(list[i].name || 'preset') + ' — ' + made.length + ' block(s) on page "' + S.currentKey + '"');
   return true;
 }
 
+/* Deletes the block wherever it sits — a container takes its whole subtree
+   with it. Selection clears: the block is gone. */
 export function deleteBlock(id) {
   var found = findBlock(id);
   if (!found.block) { setStatus('Delete refused', 'that block is no longer on this page'); return false; }
-  var at = found.idx;
-  var pg = found.page;
+  var typeName = String(found.block.type || 'block');
   var ok = commit('delete', function () {
-    var arr = blocksOf(pg);
-    arr.splice(at, 1);
-    if (S.selectedIdx === at) selectIdx(null);
-    else if (S.selectedIdx > at) selectIdx(S.selectedIdx - 1);
+    var f2 = findBlock(id);
+    if (!f2.block || !f2.arr) return;
+    f2.arr.splice(f2.idx, 1);
   }, { patch: 'main' });
   if (!ok) return false;
   S.selectedId = null;
+  selectIdx(null);
   renderCards();
   renderSidebar();
   bridge.post({ t: 'wb:select', ids: [] });
   fireSelection();
-  setStatus('Deleted', 'block #' + (at + 1) + ' removed from page "' + S.currentKey + '"');
+  setStatus('Deleted', typeName + ' removed from page "' + S.currentKey + '"');
   return true;
 }
 
+/* The copy lands right below the original — in the same sibling list, so a
+   duplicated container keeps its subtree. */
 export function duplicateBlock(id) {
   var found = findBlock(id);
   if (!found.block) { setStatus('Duplicate refused', 'that block is no longer on this page'); return false; }
-  var at = found.idx;
-  var pg = found.page;
   var dupId = newBlockId();
+  var pg = found.page;
+  var isTop = (found.arr === blocksOf(pg));
+  var newTopIdx = found.idx + 1;
   var ok = commit('duplicate', function () {
-    var arr = blocksOf(pg);
-    var dup = deepCopy(arr[at]);
+    var f2 = findBlock(id);
+    if (!f2.block || !f2.arr) return;
+    var dup = deepCopy(f2.block);
     if (dup && typeof dup === 'object') dup.id = dupId;
-    arr.splice(at + 1, 0, dup);
-    selectIdx(at + 1);
+    f2.arr.splice(f2.idx + 1, 0, dup);
   }, { patch: 'main' });
   if (!ok) return false;
   S.selectedId = dupId;
+  selectIdx(isTop ? newTopIdx : null);
   renderCards();
   renderSidebar();
   bridge.post({ t: 'wb:select', ids: [dupId] });
   fireSelection();
-  setStatus('Duplicated', 'block #' + (at + 1) + ' copied below on page "' + S.currentKey + '"');
+  setStatus('Duplicated', 'block copied below on page "' + S.currentKey + '"');
   return true;
 }
 
@@ -241,43 +278,51 @@ function clampIndex(i, len) {
   return Math.max(0, Math.min(len, Math.round(n)));
 }
 
-/* index is a FINAL position: where the block should sit in the page once the
-   move is done (0 = first). That is the same coordinate the runtime reports for
-   a drop, so no adjust-when-moving-down arithmetic is needed here -- the caller
-   (insertFromDrop) only translates a same-page reorder. */
+/* index is a FINAL position: where the block should sit in its sibling list
+   once the move is done (0 = first). That is the same coordinate the runtime
+   reports for a drop, so no adjust-when-moving-down arithmetic is needed here
+   -- the caller (insertFromDrop) only translates a same-page reorder. For a
+   nested block the list is the container's `children`. */
 export function moveBlockTo(id, index) {
   var found = findBlock(id);
-  if (!found.block) return false;
+  if (!found.block || !found.arr) return false;
   var at = found.idx;
-  var pg = found.page;
-  var to = clampIndex(index, found.page.blocks.length);
+  var arr = found.arr;
+  var to = clampIndex(index, arr.length);
   if (to === at) return false;
-  var target = to;
   var ok = commit('move', function () {
-    var arr = blocksOf(pg);
-    var moved = arr.splice(at, 1)[0];
-    arr.splice(target, 0, moved);
-    selectIdx(target);
+    var f2 = findBlock(id);
+    if (!f2.block || !f2.arr) return;
+    var moved = f2.arr.splice(f2.idx, 1)[0];
+    f2.arr.splice(to, 0, moved);
   }, { patch: 'main' });
   if (!ok) return false;
   S.selectedId = id;
+  if (arr === blocksOf(found.page)) selectIdx(to);
   renderCards();
   renderSidebar();
   bridge.post({ t: 'wb:select', ids: [id] });
   fireSelection();
-  setStatus('Moved', 'block moved to position ' + (target + 1) + ' of ' + pg.blocks.length);
+  setStatus('Moved', 'block moved to position ' + (to + 1) + ' of ' + arr.length);
   return true;
 }
 
 export function moveBlockBy(id, dir) {
   var found = findBlock(id);
-  if (!found.block) return false;
+  if (!found.block || !found.arr) return false;
   var to = found.idx + (dir < 0 ? -1 : 1);
-  if (to < 0 || to >= found.page.blocks.length) {
-    setStatus('Move refused', 'that block is already at the ' + (dir < 0 ? 'top' : 'bottom') + ' of the page');
+  if (to < 0 || to >= found.arr.length) {
+    setStatus('Move refused', 'that block is already at the ' + (dir < 0 ? 'top' : 'bottom') + ' of its list');
     return false;
   }
   return moveBlockTo(id, to);
+}
+
+/* Layers-panel up/down: swap the block with its neighbour in the sibling list
+   (parentIdOrNull is documentation only — findBlock locates the list itself).
+   Undoable like every structural op, and the canvas gets a patched page. */
+export function moveChild(parentIdOrNull, id, dir) {
+  return moveBlockBy(id, dir < 0 ? -1 : 1);
 }
 
 /* The one prop write the canvas drives. NOT undoable on its own (inline
@@ -297,6 +342,97 @@ export function updateProp(id, key, value) {
   scheduleSave();
   scheduleBlockPatch(id);
   renderCards();
+  return true;
+}
+
+/* Delete a prop outright (the link control's "no link" mode, an emptied
+   optional slug/anchor): same shape as updateProp, minus the value. */
+export function removeProp(id, key) {
+  if (!S.model || id == null || key == null) return false;
+  var found = findBlock(id);
+  if (!found.block) return false;
+  var props = found.block.props;
+  if (!props || typeof props !== 'object' || !(key in props)) return false;
+  delete props[key];
+  S.dirty = true;
+  scheduleSave();
+  scheduleBlockPatch(id);
+  renderCards();
+  return true;
+}
+
+/* A responsive (style) override for one breakpoint: node.style.mobile[key].
+   An empty value removes the override. The generated classes live in the page
+   stylesheet, so this schedules the main patch, not a block patch. */
+export function updateStyleMobile(id, key, value) {
+  if (!S.model || id == null || key == null) return false;
+  var found = findBlock(id);
+  if (!found.block) return false;
+  var node = found.block;
+  var empty = (value == null || value === '');
+  var style = (node.style && typeof node.style === 'object') ? node.style : null;
+  var mob = (style && style.mobile && typeof style.mobile === 'object') ? style.mobile : null;
+  if (empty) {
+    if (!mob || !(key in mob)) return false;
+    delete mob[key];
+    if (!mob || Object.keys(mob).length === 0) {
+      if (style) {
+        delete style.mobile;
+        if (Object.keys(style).length === 0) delete node.style;
+      }
+    }
+  } else {
+    if (!style) style = (node.style = {});
+    if (!style.mobile || typeof style.mobile !== 'object') style.mobile = {};
+    if (style.mobile[key] === value) return false;
+    style.mobile[key] = value;
+  }
+  S.dirty = true;
+  scheduleSave();
+  scheduleMainPatch();
+  renderCards();
+  return true;
+}
+
+/* "+ Add child" from the inspector: the type must be legal inside the parent
+   (child_kinds, else any non-container type) and the parent must be a
+   container that has not hit its max_children. The new node carries the
+   schema's field defaults; containers start with an empty children list. */
+export function addChild(parentId, type) {
+  if (parentId == null || !type) return false;
+  var found = findBlock(parentId);
+  if (!found.block) { setStatus('Add child refused', 'that container is no longer on this page'); return false; }
+  if (!isContainerType(found.block.type)) {
+    setStatus('Add child refused', String(found.block.type) + ' is not a container');
+    return false;
+  }
+  var legal = childTypesFor(found.block.type);
+  if (legal && legal.indexOf(type) < 0) {
+    setStatus('Add child refused', String(type) + ' is not allowed inside ' + String(found.block.type));
+    return false;
+  }
+  var maxC = maxChildrenFor(found.block.type);
+  var kids = Array.isArray(found.block.children) ? found.block.children : [];
+  if (maxC > 0 && kids.length >= maxC) {
+    setStatus('Add child refused', 'this ' + String(found.block.type) + ' already holds its maximum of ' + maxC + ' children');
+    return false;
+  }
+  var node = makeDefaultBlock(type);
+  if (!node) { setStatus('Add child refused', 'no defaults for type "' + String(type) + '"'); return false; }
+  var ok = commit('add-child:' + String(type), function () {
+    var f2 = findBlock(parentId);
+    if (!f2.block) return;
+    if (!Array.isArray(f2.block.children)) f2.block.children = [];
+    f2.block.children.push(node);
+  }, { patch: 'main' });
+  if (!ok) return false;
+  S.selectedId = node.id;
+  selectIdx(null);
+  renderCards();
+  renderSidebar();
+  bridge.post({ t: 'wb:select', ids: [node.id] });
+  fireSelection();
+  setStatus('Added', String(type) + ' added inside ' + String(found.block.type) + ' on page "' + S.currentKey + '"');
   return true;
 }
 
@@ -443,13 +579,18 @@ export function setSelection(ids) {
   fireSelection();
 }
 
-/* Move the .selected class without rebuilding the cards: a full renderCards()
-   here would blow away focus and scroll inside the panel on every canvas click. */
+/* Move the .selected class without rebuilding the layers list: a full
+   renderCards() here would blow away focus and scroll inside the panel on
+   every canvas click. Rows carry the block id (nested rows have no idx), so
+   the id is the primary match and selectedIdx the legacy fallback. */
 export function paintCards() {
   for (var li = 0; li < S.liveCards.length; li++) {
     var c = S.liveCards[li];
     if (!c || !c.root || !c.root.classList) continue;
-    if (S.selectedIdx != null && c.idx === S.selectedIdx) c.root.classList.add('selected');
+    var on = (c.id != null)
+      ? (String(c.id) === String(S.selectedId))
+      : (S.selectedIdx != null && c.idx === S.selectedIdx);
+    if (on) c.root.classList.add('selected');
     else c.root.classList.remove('selected');
   }
 }

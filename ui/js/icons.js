@@ -39,6 +39,20 @@ export function iconNode(name) {
   return s;
 }
 
+/* The icon for a block type: the schema's icon key when it exists in ICONS,
+   else the type name itself, else a neutral glyph -- never an empty svg. */
+export function blockIcon(type) {
+  var st = schemaTypes();
+  var name = String(type);
+  if (st) {
+    for (var i = 0; i < st.length; i++) {
+      if (st[i] && st[i].type === type && st[i].icon && ICONS[st[i].icon]) { name = st[i].icon; break; }
+    }
+  }
+  if (!ICONS[name] && ICONS[type]) name = String(type);
+  return iconNode(ICONS[name] ? name : 'design');
+}
+
 export var TYPE_LABELS = {
   heading: 'Heading', paragraph: 'Paragraph', image: 'Image', button: 'Button',
   image_button: 'Photo button', strip: 'Strip', divider: 'Divider', quote: 'Quote',

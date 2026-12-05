@@ -5,6 +5,7 @@ import { renderCards } from './cards.js';
 import { renderSidebar, bindSidebarControls, setFrameDevice } from './sidebar.js';
 import { renderExportPanel } from './export.js';
 import { initChrome, showConflict, refreshTopbar } from './chrome.js';
+import { initInspector } from '../panels/inspector.js';
 import { initToolbar } from '../canvas/toolbar.js';
 import * as bridge from '../canvas/bridge.js';
 import * as controller from '../canvas/controller.js';
@@ -49,6 +50,7 @@ export async function boot() {
   initChrome();
   initToolbar();
   controller.init();
+  initInspector();
 
   renderSidebar();
   renderCards();

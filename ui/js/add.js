@@ -1,11 +1,14 @@
 import { mkEl, setAttr, setAttrGet, deepCopy, setStatus, blockName, SEC_BODY, ADD_BODY } from './dom.js';
-import { iconNode } from './icons.js';
-import { S, currentPage, pageKeys, markDirty, syncFields, firstAsset, firstAssetNames, newBlockId } from './state.js';
+import { iconNode, blockIcon, ICONS } from './icons.js';
+import { S, currentPage, pageKeys, syncFields, firstAsset, firstAssetNames, newBlockId } from './state.js';
+import { typeGroups, schemaPresets, defaultPropsForType, isContainerType } from './schema.js';
 import { renderCards } from './cards.js';
-import { commit } from '../canvas/controller.js';
+import { commit, insertBlockAt, insertPresetAt } from '../canvas/controller.js';
 
 /* ---------- 4. add elements (chips) + add sections (presets) ---------- */
 
+/* Fallback chip rows for a schema-less boot; the schema's `group`s win when
+   /api/schema has loaded. */
 export var ELEMENT_ROWS = [
   ['Text', [['heading', 'Heading'], ['paragraph', 'Paragraph']]],
   ['Image', [['image', 'Image']]],
@@ -20,35 +23,58 @@ export var ELEMENT_ROWS = [
   ['Contact & Forms', [['contact_card', 'Contact card']]]
 ];
 
+/* Types that may not sit at the page root (server placement rules); the
+   controller refuses them on insert too. */
+var ROOT_BANNED = ['column'];
+
 export function renderChips() {
   if (!ADD_BODY) return;
   ADD_BODY.innerHTML = '';
+  var groups = typeGroups();
+  if (groups) {
+    for (var gi = 0; gi < groups.length; gi++) {
+      var row = mkEl('div', 'chip-row');
+      row.appendChild(mkEl('span', 'chip-row-label', groups[gi].group));
+      var ts = groups[gi].types;
+      for (var ti = 0; ti < ts.length; ti++) {
+        if (ROOT_BANNED.indexOf(ts[ti].type) >= 0) continue;
+        row.appendChild(chipFor(ts[ti].type, ts[ti].label));
+      }
+      ADD_BODY.appendChild(row);
+    }
+    return;
+  }
   for (var r = 0; r < ELEMENT_ROWS.length; r++) {
     var rowDef = ELEMENT_ROWS[r];
-    var row = mkEl('div', 'chip-row');
+    var frow = mkEl('div', 'chip-row');
     var lab = mkEl('span', 'chip-row-label');
     lab.textContent = rowDef[0];
-    row.appendChild(lab);
+    frow.appendChild(lab);
     var chips = rowDef[1];
     for (var ci = 0; ci < chips.length; ci++) {
-      var type = chips[ci][0];
-      var btn = mkEl('button', 'chip' + (type === 'custom_html' ? ' raw' : ''));
-      setAttr(btn, 'data-block', type);
-      btn.appendChild(iconNode(type));
-      var tl = mkEl('span', 'tl');
-      tl.textContent = chips[ci][1];
-      btn.appendChild(tl);
-      if (type === 'custom_html') {
-        var rawTag = mkEl('span', 'tl');
-        rawTag.textContent = 'raw';
-        btn.appendChild(rawTag);
-      }
-      bindChipClick(btn);
-      bindChipDrag(btn, type);
-      row.appendChild(btn);
+      frow.appendChild(chipFor(chips[ci][0], chips[ci][1]));
     }
-    ADD_BODY.appendChild(row);
+    ADD_BODY.appendChild(frow);
   }
+}
+
+function chipFor(type, label) {
+  var btn = mkEl('button', 'chip' + (type === 'custom_html' ? ' raw' : ''));
+  setAttr(btn, 'data-block', type);
+  /* blockIcon: the schema's icon key when it exists in ICONS, else the type
+     name, else a neutral glyph -- never an empty svg */
+  btn.appendChild(blockIcon(type));
+  var tl = mkEl('span', 'tl');
+  tl.textContent = String(label || type);
+  btn.appendChild(tl);
+  if (type === 'custom_html') {
+    var rawTag = mkEl('span', 'tl');
+    rawTag.textContent = 'raw';
+    btn.appendChild(rawTag);
+  }
+  bindChipClick(btn);
+  bindChipDrag(btn, type);
+  return btn;
 }
 export function bindChipClick(btnNode) {
   btnNode.addEventListener('click', function (ev) {
@@ -69,9 +95,28 @@ export function bindChipDrag(btnNode, type) {
   });
 }
 
+/* A fresh node for a chip drop / click / inspector "+ add child". With the
+   schema loaded the props come from the schema's field defaults (sentinels
+   resolved); the asset/link-aware overrides below fill the slots the schema
+   leaves null. Without a schema the hand-written chain applies. */
 export function makeDefaultBlock(type) {
   var firstKey = pageKeys().length ? pageKeys()[0] : (S.currentKey || 'home');
-  var props;
+  var schemaProps = defaultPropsForType(type);
+  if (schemaProps) {
+    var props = schemaProps;
+    if ((type === 'image' || type === 'image_button') && (props.asset == null || props.asset === '')) {
+      props.asset = firstAsset();
+    }
+    if ((type === 'button' || type === 'image_button') && props.to == null && props.url == null) {
+      props.to = firstKey;
+    }
+    if (type === 'gallery' && !Array.isArray(props.assets)) {
+      props.assets = firstAssetNames(3);
+    }
+    var node = { id: newBlockId(), type: type, props: props };
+    if (isContainerType(type)) node.children = [];
+    return node;
+  }
   if (type === 'heading') props = { text: 'New heading', level: 1 };
   else if (type === 'paragraph') props = { text: 'New paragraph. Supports **bold**, *italic*, [a link](to:' + firstKey + ') and [ext](https://example.com).' };
   else if (type === 'image') props = { asset: firstAsset(), alt: '', width: 'medium', align: 'center', caption: '' };
@@ -127,19 +172,15 @@ export function insertBlocks(blocksArr, label, at) {
   return made.length;
 }
 
+/* Chip click: append through the controller so the insert is undoable, the
+   canvas highlight follows and the inspector picks the new block up. */
 export function appendBlock(type) {
   var pg = currentPage();
   if (!pg) return;
   syncFields();
-  var node = makeDefaultBlock(type);
-  var ok = commit('insert:' + type, function () {
-    pg.blocks.push(node);
-    S.selectedIdx = pg.blocks.length - 1;
-  }, { patch: 'main' });
-  if (!ok) return;
-  S.selectedId = (node && typeof node.id === 'string') ? node.id : null;
-  renderCards();
-  setStatus('Added', type + ' block at the end of page "' + S.currentKey + '"');
+  if (!insertBlockAt(type, pg.blocks.length)) {
+    setStatus('Add refused', 'could not add a ' + type + ' block');
+  }
 }
 
 export function fillPresetAssets(blocksArr) {
@@ -188,17 +229,24 @@ export var PRESETS = [
 /* the About Me preset needs a lazy asset: evaluated when the preset is rendered */
 export function firstAssetNameLazy() { return firstAsset(); }
 
+/* The schema's presets when loaded, else the client PRESETS (same order, so
+   the drag presetId stays valid either way). */
+export function activePresets() {
+  return schemaPresets() || PRESETS;
+}
+
 export function renderPresets() {
   if (!SEC_BODY) return;
   SEC_BODY.innerHTML = '';
-  for (var i = 0; i < PRESETS.length; i++) {
-    var p = PRESETS[i];
+  var list = activePresets();
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
     var row = mkEl('div', 'preset-row');
     setAttr(row, 'data-preset', String(i));
-    row.appendChild(iconNode(p.icon));
-    row.appendChild(mkEl('span', 'preset-name', p.name));
-    row.appendChild(mkEl('span', 'preset-meta', p.blurb));
-    row.appendChild(mkEl('span', 'preset-blocks', p.blocks.length + ' blocks'));
+    row.appendChild(iconNode(ICONS[p.icon] ? p.icon : 'design'));
+    row.appendChild(mkEl('span', 'preset-name', String(p.name || '')));
+    row.appendChild(mkEl('span', 'preset-meta', String(p.blurb || '')));
+    row.appendChild(mkEl('span', 'preset-blocks', ((p.blocks && p.blocks.length) || 0) + ' blocks'));
     bindPresetClick(row);
     bindPresetDrag(row, i);
     SEC_BODY.appendChild(row);
@@ -207,12 +255,14 @@ export function renderPresets() {
 export function bindPresetClick(rowNode) {
   rowNode.addEventListener('click', function (ev) {
     var i = Number(setAttrGet(rowNode, 'data-preset'));
-    if (isNaN(i) || i < 0 || i >= PRESETS.length) return;
-    var made = deepCopy(PRESETS[i].blocks);
-    if (!made) return;
-    fillPresetAssets(made);
-    var n = insertBlocks(made, 'Section added', null);
-    if (n === 0) setStatus('Add section refused', 'no page selected');
+    var list = activePresets();
+    if (isNaN(i) || i < 0 || i >= list.length) return;
+    var pg = currentPage();
+    if (!pg) { setStatus('Add section refused', 'no page selected'); return; }
+    /* insert after the selection when there is one, else append */
+    var pos = (S.selectedIdx != null && S.selectedIdx >= 0 && S.selectedIdx < pg.blocks.length)
+      ? S.selectedIdx + 1 : pg.blocks.length;
+    if (!insertPresetAt(i, pos)) setStatus('Add section refused', 'the preset could not be inserted');
   });
 }
 

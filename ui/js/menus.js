@@ -1,6 +1,6 @@
 import { mkEl, setAttr, setAttrGet, val, deepCopy, setStatus, slugProblem, MENU_BODY } from './dom.js';
 import { S, pageKeys, markDirty, syncFields, setToFields, isButtonShape } from './state.js';
-import { watch, ceDiv } from './fields.js';
+import { watch, ceDiv } from '../panels/controls/index.js';
 import { scheduleMainPatch } from '../canvas/controller.js';
 
 /* ---------- menu: site header/footer links + header/footer text ---------- */
